@@ -36,6 +36,12 @@
             <artifactId>spring-context</artifactId>
         </dependency>
 
+        <!-- @PostConstruct check of the team settings -->
+        <dependency>
+            <groupId>jakarta.annotation</groupId>
+            <artifactId>jakarta.annotation-api</artifactId>
+        </dependency>
+
         <!-- The managers log through the Log4j API only -->
         <dependency>
             <groupId>org.apache.logging.log4j</groupId>

@@ -6,6 +6,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
+import jakarta.annotation.PostConstruct;
+
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -50,6 +52,27 @@ class TeamManager {
         this.minTeamSize = minTeamSize;
         this.maxTeamSize = maxTeamSize;
         this.maxStudentsPerInstructor = maxStudentsPerInstructor;
+    }
+
+    /**
+     * Called by the container once the settings are injected. Settings that make no sense stop
+     * the container from starting, so no system can run with them.
+     */
+    @PostConstruct
+    void checkSettings() {
+        if (minTeamSize < 1) {
+            throw new IllegalStateException("team.min-students must be at least 1, is " + minTeamSize);
+        }
+        if (maxTeamSize < minTeamSize) {
+            throw new IllegalStateException("team.max-students (" + maxTeamSize
+                    + ") must not be smaller than team.min-students (" + minTeamSize + ")");
+        }
+        if (maxStudentsPerInstructor < minTeamSize) {
+            throw new IllegalStateException("instructor.max-students (" + maxStudentsPerInstructor
+                    + ") must not be smaller than team.min-students (" + minTeamSize + "), or no team could register");
+        }
+        LOG.info("Team settings: {} to {} students per team, at most {} students per instructor",
+                minTeamSize, maxTeamSize, maxStudentsPerInstructor);
     }
 
     Team create(String name, Workshop workshop, List<String> members) {
