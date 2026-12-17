@@ -6,9 +6,10 @@ Course repository for "End to End Software Development". One system, a workshop 
 |---|---|---|
 | EX1 | Vanilla Java, plain IntelliJ modules | `Ex1/` (frozen, kept for history; tag `EX1-Vanilla`) |
 | EX2 | Maven multi-module, external libraries, uber jar | repo root (`pom.xml`, `core/`, `app/`) |
-| EX3+ | Spring, then Spring Boot (REST, Postman), then a database | same Maven project, evolved in place |
+| EX3 | Spring core: container, beans, DI, `@Value` settings, the bridge `WorkshopSystemFactory` | same Maven project, evolved in place (current exercise) |
+| EX4+ | Spring Boot (REST, Postman), then a database | same Maven project |
 
-Exercise guides live in `docs/`. **The guide of the current exercise is the source of truth.** If anything here, in a skill, or in general "best practice" conflicts with the guide, the guide wins. Read the guide before starting work on a new exercise.
+Exercise guides live in `docs/`, with our work plan next to each (`docs/EX2-plan.md`, `docs/EX3-plan.md`). **The guide of the current exercise is the source of truth.** If anything here, in a skill, or in general "best practice" conflicts with the guide, the guide wins. Read the guide before starting work on a new exercise.
 
 ## Fixed names (graded, do not change)
 
