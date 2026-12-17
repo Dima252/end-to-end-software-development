@@ -18,7 +18,7 @@ Exercise guides live in `docs/`, with our work plan next to each (`docs/EX2-plan
 - Our version: `1.0-SNAPSHOT`, declared once in the root pom and inherited
 - Module artifactIds: `core`, `model-impl`, `logic-impl`, `app`
 - Uber jar name: `workshop-cli.jar` (via `finalName`), built in `package`
-- Submission is a git tag on the submitted commit, with the exact name from the guide (EX2: `EX2-Maven-Evolution`)
+- Submission is a git tag on the submitted commit, with the exact name from the guide (EX2: `EX2-Maven-Evolution`, EX3: `EX3-Spring-Evolution`)
 
 ## Given API (not on Maven Central)
 
@@ -71,8 +71,13 @@ The course gives interface-only jars plus a tester. They are installed into `~/.
 - Invalid input → `IllegalArgumentException`. Unknown id in a lookup → `null` (single) or empty list (many), never an exception.
 - Returned lists are copies, never `null`, with no duplicates. Both sides of every relation are updated together.
 - Workshop and team ids are sequential from 1.
-- `WorkshopSystem` should stay a thin class that delegates to small per-area managers (instructors, workshops, students, teams).
+- `WorkshopSystem` should stay a thin class that delegates to small per-area managers (instructors, workshops, students, teams, export, import).
 - From EX2: log every creation at `info` and every rejected operation at `warn`; e-mails are validated with a library (invalid or `null` → `IllegalArgumentException`); JSON and CSV are produced and read with libraries, never by string concatenation; file I/O failures → `UncheckedIOException`; files are UTF-8.
+- From EX3:
+  - `WorkshopRepository` is the only place that stores data. Managers depend on the interface only (the in-memory implementation is package-private) and ask it for an id only after the whole request is valid.
+  - The team limits come from `application.properties` through `@Value` in `TeamManager`; the numbers appear nowhere else in the code. A `@PostConstruct` check rejects nonsensical settings.
+  - Constructor injection only (one `@Autowired` constructor, `final` fields). `@Component` for the facade and the managers, `@Repository` for the repository. `model-impl` stays free of Spring.
+  - Every `WorkshopSystemFactory.create()` starts a new container; nothing static.
 
 ## Skills and their limits
 

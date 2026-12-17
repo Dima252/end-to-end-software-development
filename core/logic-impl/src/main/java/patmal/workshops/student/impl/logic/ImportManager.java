@@ -49,7 +49,7 @@ class ImportManager {
         try {
             Validation.requireNonNull(source, "Source file");
             List<Student> imported = parseAndRegister(read(source));
-            LOG.info("Imported {} students from {}", imported.size(), source.getAbsolutePath());
+            LOG.info("Imported students: {} from {}", imported.size(), source.getAbsolutePath());
             return imported;
         } catch (IllegalArgumentException | UncheckedIOException e) {
             LOG.warn("Rejected import of students: {}", e.getMessage());

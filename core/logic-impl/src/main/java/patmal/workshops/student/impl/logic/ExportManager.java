@@ -155,7 +155,7 @@ class ExportManager {
             } catch (IOException e) {
                 throw new UncheckedIOException("Cannot write " + target, e);
             }
-            LOG.info("Exported {} {} to {}", data.size(), what, target.getAbsolutePath());
+            LOG.info("Exported {}: {} to {}", what, data.size(), target.getAbsolutePath());
         } catch (IllegalArgumentException | UncheckedIOException e) {
             LOG.warn("Rejected export of {}: {}", what, e.getMessage());
             throw e;

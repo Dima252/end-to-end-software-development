@@ -66,7 +66,7 @@ public class Main {
                 ? importStudents(system, new File(args[0]))
                 : importPackedStudents(system);
         createDemoData(system, students);
-        LOG.info("Demo data: {} instructors, {} workshops, {} students ({} free), {} teams",
+        LOG.info("Demo data: instructors: {}, workshops: {}, students: {} (free: {}), teams: {}",
                 system.getInstructors().size(), system.getWorkshops().size(),
                 system.getStudents().size(), system.getFreeStudents().size(),
                 system.getTeams().size());
