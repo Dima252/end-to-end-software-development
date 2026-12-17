@@ -2,10 +2,8 @@ package patmal.workshops.student.impl.logic;
 
 import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 import org.apache.logging.log4j.LogManager;
@@ -18,26 +16,22 @@ import patmal.workshops.api.model.Workshop;
 import patmal.workshops.student.impl.model.StudentImpl;
 import patmal.workshops.student.impl.model.TeamImpl;
 import patmal.workshops.student.impl.model.WorkshopImpl;
+import patmal.workshops.student.impl.repository.WorkshopRepository;
 
 /**
- * Creates, stores and looks up the teams of one system, and answers the questions that go
- * through teams (the students of a workshop or of an instructor).
+ * The rules for teams: creating them, and answering the questions that go through teams (the
+ * students of a workshop or of an instructor).
  */
 class TeamManager {
 
     private static final Logger LOG = LogManager.getLogger(TeamManager.class);
 
-    private final InstructorManager instructors;
+    private final WorkshopRepository repository;
     private final WorkshopManager workshops;
-    private final StudentManager students;
-    private final Map<Integer, TeamImpl> teams = new LinkedHashMap<>();
 
-    private int nextTeamId = 1;
-
-    TeamManager(InstructorManager instructors, WorkshopManager workshops, StudentManager students) {
-        this.instructors = instructors;
+    TeamManager(WorkshopRepository repository, WorkshopManager workshops) {
+        this.repository = repository;
         this.workshops = workshops;
-        this.students = students;
     }
 
     Team create(String name, Workshop workshop, List<String> members) {
@@ -55,7 +49,7 @@ class TeamManager {
                 if (!seen.add(studentId)) {
                     throw new IllegalArgumentException("Student '" + studentId + "' is listed more than once");
                 }
-                StudentImpl student = students.find(studentId);
+                StudentImpl student = repository.findStudent(studentId);
                 if (student == null) {
                     throw new IllegalArgumentException("Student '" + studentId + "' does not exist");
                 }
@@ -66,13 +60,12 @@ class TeamManager {
                 teamStudents.add(student);
             }
 
-            // Everything is valid - only now consume an id and apply the change.
-            TeamImpl team = new TeamImpl(nextTeamId, name, knownWorkshop);
+            // Everything is valid - only now take an id and apply the change.
+            TeamImpl team = new TeamImpl(repository.nextTeamId(), name, knownWorkshop);
             for (StudentImpl student : teamStudents) {
                 team.addStudent(student);
             }
-            teams.put(team.getId(), team);
-            nextTeamId++;
+            repository.saveTeam(team);
             LOG.info("Created team {} '{}' in workshop {} with {} student(s)",
                     team.getId(), name, knownWorkshop.getId(), teamStudents.size());
             return team;
@@ -83,12 +76,12 @@ class TeamManager {
     }
 
     List<Team> getAll() {
-        return new ArrayList<>(teams.values());
+        return new ArrayList<>(repository.findAllTeams());
     }
 
     /** Returns null for an unknown id. */
     Team get(Integer id) {
-        return id == null ? null : teams.get(id);
+        return repository.findTeam(id);
     }
 
     /**
@@ -96,12 +89,12 @@ class TeamManager {
      * order (not in the order they were assigned to the instructor), like everywhere else.
      */
     List<Student> getStudentsOfInstructor(String instructorId) {
-        Instructor instructor = instructors.get(instructorId);
+        Instructor instructor = repository.findInstructor(instructorId);
         if (instructor == null) {
             return new ArrayList<>();
         }
         Set<Student> result = new LinkedHashSet<>();
-        for (Workshop workshop : workshops.getAll()) {
+        for (WorkshopImpl workshop : repository.findAllWorkshops()) {
             if (instructor.equals(workshop.getInstructor())) {
                 result.addAll(getStudentsOfWorkshop(workshop.getId()));
             }
@@ -115,7 +108,7 @@ class TeamManager {
         if (workshopId == null) {
             return new ArrayList<>(result);
         }
-        for (TeamImpl team : teams.values()) {
+        for (TeamImpl team : repository.findAllTeams()) {
             if (workshopId.equals(team.getWorkshop().getId())) {
                 result.addAll(team.getStudents());
             }

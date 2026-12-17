@@ -8,14 +8,15 @@ import patmal.workshops.api.model.Instructor;
 import patmal.workshops.api.model.Student;
 import patmal.workshops.api.model.Team;
 import patmal.workshops.api.model.Workshop;
+import patmal.workshops.student.impl.repository.InMemoryWorkshopRepository;
+import patmal.workshops.student.impl.repository.WorkshopRepository;
 
 /**
- * In-memory implementation of {@link WorkshopSystem}. It is a thin facade: every call is
- * delegated to one of the per-area managers (instructors, workshops, students, teams), to the
- * JSON exporter or to the CSV importer.
+ * The facade of the system: it holds no rules and no data, and passes every call to one of the
+ * managers (instructors, workshops, students, teams, export, import). The managers hold the
+ * rules, and the repository is the only place where data is stored.
  *
- * <p>Data is kept in maps keyed by id (insertion ordered, so lists come back in creation order).
- * Every create operation validates its whole request before changing anything, so a rejected
+ * <p>Every create operation validates its whole request before changing anything, so a rejected
  * operation leaves the system, including the id counters, exactly as it was.
  *
  * <p>Invalid operations throw {@link IllegalArgumentException}.
@@ -31,16 +32,18 @@ public class WorkshopSystemImpl implements WorkshopSystem {
     private final WorkshopManager workshops;
     private final StudentManager students;
     private final TeamManager teams;
-    private final JsonExporter json;
-    private final CsvImporter csv;
+    private final ExportManager exports;
+    private final ImportManager imports;
 
+    /** Every system gets its own repository, so two systems never share data. */
     public WorkshopSystemImpl() {
-        instructors = new InstructorManager();
-        workshops = new WorkshopManager(instructors);
-        students = new StudentManager();
-        teams = new TeamManager(instructors, workshops, students);
-        json = new JsonExporter(instructors, workshops, students, teams);
-        csv = new CsvImporter(students);
+        WorkshopRepository repository = new InMemoryWorkshopRepository();
+        instructors = new InstructorManager(repository);
+        workshops = new WorkshopManager(repository, instructors);
+        students = new StudentManager(repository);
+        teams = new TeamManager(repository, workshops);
+        exports = new ExportManager(repository);
+        imports = new ImportManager(students);
     }
 
     // ---------------------------------------------------------------- creating things
@@ -131,23 +134,23 @@ public class WorkshopSystemImpl implements WorkshopSystem {
 
     @Override
     public void exportInstructorsDataToJson(File targetFileName) {
-        json.exportInstructors(targetFileName);
+        exports.exportInstructors(targetFileName);
     }
 
     @Override
     public void exportStudentsDataToJson(File targetFileName) {
-        json.exportStudents(targetFileName);
+        exports.exportStudents(targetFileName);
     }
 
     @Override
     public void exportTeamsDataToJson(File targetFileName) {
-        json.exportTeams(targetFileName);
+        exports.exportTeams(targetFileName);
     }
 
     // ---------------------------------------------------------------- import
 
     @Override
     public List<Student> importStudentDataFromFile(File source) {
-        return csv.importStudents(source);
+        return imports.importStudents(source);
     }
 }

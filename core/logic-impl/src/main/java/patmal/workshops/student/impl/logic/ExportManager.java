@@ -6,9 +6,7 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -22,17 +20,19 @@ import patmal.workshops.api.model.Person;
 import patmal.workshops.api.model.Student;
 import patmal.workshops.api.model.Team;
 import patmal.workshops.api.model.Workshop;
+import patmal.workshops.student.impl.model.StudentImpl;
+import patmal.workshops.student.impl.repository.WorkshopRepository;
 
 /**
- * Writes the three JSON exports. The model is first copied into small records that have exactly
+ * Writes the three JSON exports, reading the data from the repository. The model is first copied into small records that have exactly
  * the fields of each export, and Jackson writes those records. A record never refers back to an
  * ancestor, so the output is always a tree (no student -> team -> student cycle).
  *
  * <p>An export only reads the system, it never changes it.
  */
-class JsonExporter {
+class ExportManager {
 
-    private static final Logger LOG = LogManager.getLogger(JsonExporter.class);
+    private static final Logger LOG = LogManager.getLogger(ExportManager.class);
 
     /** Keeps the fields in record order (id, name, ...) instead of Jackson 3's alphabetical default. */
     private static final ObjectWriter WRITER = JsonMapper.builder()
@@ -40,17 +40,10 @@ class JsonExporter {
             .build()
             .writerWithDefaultPrettyPrinter();
 
-    private final InstructorManager instructors;
-    private final WorkshopManager workshops;
-    private final StudentManager students;
-    private final TeamManager teams;
+    private final WorkshopRepository repository;
 
-    JsonExporter(InstructorManager instructors, WorkshopManager workshops,
-                 StudentManager students, TeamManager teams) {
-        this.instructors = instructors;
-        this.workshops = workshops;
-        this.students = students;
-        this.teams = teams;
+    ExportManager(WorkshopRepository repository) {
+        this.repository = repository;
     }
 
     // ---------------------------------------------------------------- the three exports
@@ -58,7 +51,7 @@ class JsonExporter {
     /** Instructor -> workshops -> teams -> student details. */
     void exportInstructors(File target) {
         List<InstructorJson> data = new ArrayList<>();
-        for (Instructor instructor : instructors.getAll()) {
+        for (Instructor instructor : repository.findAllInstructors()) {
             List<WorkshopWithTeamsJson> taught = new ArrayList<>();
             for (Workshop workshop : workshopsOf(instructor)) {
                 List<TeamWithStudentsJson> workshopTeams = new ArrayList<>();
@@ -76,16 +69,9 @@ class JsonExporter {
 
     /** Student -> team (with the ids of its students) -> workshop -> instructor. */
     void exportStudents(File target) {
-        Map<String, Team> teamOfStudent = new HashMap<>();
-        for (Team team : teams.getAll()) {
-            for (Student member : team.getStudents()) {
-                teamOfStudent.put(member.getId(), team);
-            }
-        }
-
         List<StudentJson> data = new ArrayList<>();
-        for (Student student : students.getAll()) {
-            Team team = teamOfStudent.get(student.getId());
+        for (StudentImpl student : repository.findAllStudents()) {
+            Team team = student.getTeam();
             StudentTeamJson teamJson = null;
             if (team != null) {
                 List<String> studentIds = new ArrayList<>();
@@ -103,7 +89,7 @@ class JsonExporter {
     /** Team -> student details, and team -> workshop -> instructor. */
     void exportTeams(File target) {
         List<TeamJson> data = new ArrayList<>();
-        for (Team team : teams.getAll()) {
+        for (Team team : repository.findAllTeams()) {
             data.add(new TeamJson(team.getId(), team.getName(), details(team.getStudents()),
                     withInstructor(team.getWorkshop())));
         }
@@ -115,7 +101,7 @@ class JsonExporter {
     /** The instructor's workshops in creation order. */
     private List<Workshop> workshopsOf(Instructor instructor) {
         List<Workshop> result = new ArrayList<>();
-        for (Workshop workshop : workshops.getAll()) {
+        for (Workshop workshop : repository.findAllWorkshops()) {
             if (instructor.equals(workshop.getInstructor())) {
                 result.add(workshop);
             }
@@ -126,7 +112,7 @@ class JsonExporter {
     /** The workshop's teams in creation order. */
     private List<Team> teamsOf(Workshop workshop) {
         List<Team> result = new ArrayList<>();
-        for (Team team : teams.getAll()) {
+        for (Team team : repository.findAllTeams()) {
             if (workshop.equals(team.getWorkshop())) {
                 result.add(team);
             }

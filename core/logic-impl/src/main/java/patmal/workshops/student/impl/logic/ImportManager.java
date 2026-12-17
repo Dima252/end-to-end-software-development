@@ -26,9 +26,9 @@ import patmal.workshops.api.model.Student;
  * {@link IllegalArgumentException}; the students of the lines before it stay registered. This is
  * what the guide requires, and the one place where an operation may change data and then fail.
  */
-class CsvImporter {
+class ImportManager {
 
-    private static final Logger LOG = LogManager.getLogger(CsvImporter.class);
+    private static final Logger LOG = LogManager.getLogger(ImportManager.class);
 
     private static final List<String> HEADER = List.of("id", "name", "email");
 
@@ -37,7 +37,7 @@ class CsvImporter {
 
     private final StudentManager students;
 
-    CsvImporter(StudentManager students) {
+    ImportManager(StudentManager students) {
         this.students = students;
     }
 

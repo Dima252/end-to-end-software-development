@@ -65,8 +65,8 @@ Checks in this order, all before any change: the workshop is known → it has an
 
 | # | Stage | Tester in the build | Status |
 |---|---|---|---|
-| 0 | This plan; EX3 guide in `docs/`; CLAUDE.md gets the EX3 row | 2.0 | |
-| 1 | Repository layer in plain Java: `WorkshopRepository` + in-memory implementation; managers keep no data; `JsonExporter` → `ExportManager`, `CsvImporter` → `ImportManager` | 2.0: ALL OK | |
+| 0 | This plan; EX3 guide in `docs/`; CLAUDE.md gets the EX3 row | 2.0 | done (plus the skills `301-frameworks-spring-boot-core` and `architecture-review`) |
+| 1 | Repository layer in plain Java: `WorkshopRepository` + in-memory implementation; managers keep no data; `JsonExporter` → `ExportManager`, `CsvImporter` → `ImportManager` | 2.0: ALL OK | done (in-memory repository public until stage 4; 50 tests unchanged and passing; tester 2.0 `RESULT: ALL OK`) |
 | 2 | The new rules in `createTeam`. The limits are temporary constants in `TeamManager`, replaced by settings in stage 5. JUnit tests adapted and added. If a tester 2.0 flow conflicts with a new rule, stop and decide. | 2.0: ALL OK | |
 | 3 | Bridge and tester 3.0: `WorkshopSystemFactory` (returns `new WorkshopSystemImpl()` for now), tester 3.0 installed and run in `verify`, README install commands, tester 2.0 jar removed, CLAUDE.md tester rules | 3.0: ALL OK (19 flows) | |
 | 4 | Spring container: BOM, `spring-context`, `@Component` / `@Repository` / `@Autowired` constructors, `WorkshopSystemConfig`, the bridge starts a container, `Main` uses the context, bean-creation logging, JUnit through the bridge. `dependency:tree` explained. Uber jar contents checked. Spring code checked with the `301-frameworks-spring-boot-core` skill. | 3.0: ALL OK | |

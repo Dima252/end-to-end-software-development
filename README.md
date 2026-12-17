@@ -74,9 +74,12 @@ core/pom.xml               aggregator and parent of model-impl and logic-impl
   model-impl/              patmal.workshops.student.impl.model
                              PersonImpl, InstructorImpl, StudentImpl, WorkshopImpl, TeamImpl
   logic-impl/              patmal.workshops.student.impl.logic
-                             WorkshopSystemImpl (the only WorkshopSystem implementation)
-                             InstructorManager, WorkshopManager, StudentManager, TeamManager
-                             JsonExporter, CsvImporter, Validation
+                             WorkshopSystemImpl (the only WorkshopSystem implementation, a facade)
+                             InstructorManager, WorkshopManager, StudentManager, TeamManager,
+                             ExportManager, ImportManager (the rules), Validation
+                           patmal.workshops.student.impl.repository
+                             WorkshopRepository (the only place that stores data),
+                             InMemoryWorkshopRepository
                            src/test: JUnit tests, log4j2-test.xml
 app/                       patmal.workshops.student.impl.app.Main
                            src/main/resources: log4j2.xml, students.csv

@@ -1,0 +1,104 @@
+package patmal.workshops.student.impl.repository;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import patmal.workshops.student.impl.model.InstructorImpl;
+import patmal.workshops.student.impl.model.StudentImpl;
+import patmal.workshops.student.impl.model.TeamImpl;
+import patmal.workshops.student.impl.model.WorkshopImpl;
+
+/**
+ * Keeps the data of one system in memory. The maps are insertion ordered, so every list comes
+ * back in creation order.
+ */
+public class InMemoryWorkshopRepository implements WorkshopRepository {
+
+    private final Map<String, InstructorImpl> instructors = new LinkedHashMap<>();
+    private final Map<String, StudentImpl> students = new LinkedHashMap<>();
+    private final Map<Integer, WorkshopImpl> workshops = new LinkedHashMap<>();
+    private final Map<Integer, TeamImpl> teams = new LinkedHashMap<>();
+
+    private int nextWorkshopId = 1;
+    private int nextTeamId = 1;
+
+    // ---------------------------------------------------------------- instructors
+
+    @Override
+    public void saveInstructor(InstructorImpl instructor) {
+        instructors.put(instructor.getId(), instructor);
+    }
+
+    @Override
+    public InstructorImpl findInstructor(String id) {
+        return id == null ? null : instructors.get(id);
+    }
+
+    @Override
+    public List<InstructorImpl> findAllInstructors() {
+        return new ArrayList<>(instructors.values());
+    }
+
+    // ---------------------------------------------------------------- students
+
+    @Override
+    public void saveStudent(StudentImpl student) {
+        students.put(student.getId(), student);
+    }
+
+    @Override
+    public StudentImpl findStudent(String id) {
+        return id == null ? null : students.get(id);
+    }
+
+    @Override
+    public List<StudentImpl> findAllStudents() {
+        return new ArrayList<>(students.values());
+    }
+
+    // ---------------------------------------------------------------- workshops
+
+    @Override
+    public int nextWorkshopId() {
+        return nextWorkshopId++;
+    }
+
+    @Override
+    public void saveWorkshop(WorkshopImpl workshop) {
+        workshops.put(workshop.getId(), workshop);
+    }
+
+    @Override
+    public WorkshopImpl findWorkshop(Integer id) {
+        return id == null ? null : workshops.get(id);
+    }
+
+    @Override
+    public List<WorkshopImpl> findAllWorkshops() {
+        return new ArrayList<>(workshops.values());
+    }
+
+    // ---------------------------------------------------------------- teams
+
+    @Override
+    public int nextTeamId() {
+        return nextTeamId++;
+    }
+
+    @Override
+    public void saveTeam(TeamImpl team) {
+        teams.put(team.getId(), team);
+    }
+
+    @Override
+    public TeamImpl findTeam(Integer id) {
+        return id == null ? null : teams.get(id);
+    }
+
+    @Override
+    public List<TeamImpl> findAllTeams() {
+        return new ArrayList<>(teams.values());
+    }
+}
