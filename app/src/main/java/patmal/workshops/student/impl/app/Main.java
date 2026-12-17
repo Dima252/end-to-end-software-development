@@ -11,16 +11,18 @@ import java.util.List;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 
 import patmal.workshops.api.logic.WorkshopSystem;
 import patmal.workshops.api.model.Instructor;
 import patmal.workshops.api.model.Student;
 import patmal.workshops.api.model.Workshop;
-import patmal.workshops.student.impl.logic.WorkshopSystemImpl;
+import patmal.workshops.student.impl.config.WorkshopSystemConfig;
 
 /**
- * workshop-cli: fills a workshop system with demo data and exports it to
- * {@code instructors.json}, {@code students.json} and {@code teams.json} in the current folder.
+ * workshop-cli: starts the Spring container, takes the workshop system from it, fills it with
+ * demo data and exports it to {@code instructors.json}, {@code students.json} and
+ * {@code teams.json} in the current folder.
  *
  * <p>The students are imported from a CSV file: the file given as the only argument, or else the
  * {@code students.csv} packed in the jar.
@@ -51,7 +53,15 @@ public class Main {
         }
         LOG.info("workshop-cli started");
 
-        WorkshopSystem system = new WorkshopSystemImpl();
+        // The container builds the system; closing it (at the end of the block) shuts it down.
+        try (AnnotationConfigApplicationContext context =
+                     new AnnotationConfigApplicationContext(WorkshopSystemConfig.class)) {
+            fillAndExport(context.getBean(WorkshopSystem.class), args);
+        }
+        LOG.info("workshop-cli finished");
+    }
+
+    private static void fillAndExport(WorkshopSystem system, String[] args) {
         List<Student> students = args.length == 1
                 ? importStudents(system, new File(args[0]))
                 : importPackedStudents(system);
@@ -72,8 +82,6 @@ public class Main {
         File teamsFile = new File("teams.json");
         system.exportTeamsDataToJson(teamsFile);
         LOG.info("Teams written to {}", teamsFile.getAbsolutePath());
-
-        LOG.info("workshop-cli finished");
     }
 
     private static List<Student> importStudents(WorkshopSystem system, File csv) {

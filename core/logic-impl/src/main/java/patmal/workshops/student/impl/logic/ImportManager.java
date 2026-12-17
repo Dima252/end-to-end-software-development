@@ -14,6 +14,8 @@ import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVRecord;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
 
 import patmal.workshops.api.model.Student;
 
@@ -26,6 +28,7 @@ import patmal.workshops.api.model.Student;
  * {@link IllegalArgumentException}; the students of the lines before it stay registered. This is
  * what the guide requires, and the one place where an operation may change data and then fail.
  */
+@Component
 class ImportManager {
 
     private static final Logger LOG = LogManager.getLogger(ImportManager.class);
@@ -37,6 +40,7 @@ class ImportManager {
 
     private final StudentManager students;
 
+    @Autowired
     ImportManager(StudentManager students) {
         this.students = students;
     }

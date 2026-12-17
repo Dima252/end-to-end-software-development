@@ -5,6 +5,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.springframework.stereotype.Repository;
+
 import patmal.workshops.student.impl.model.InstructorImpl;
 import patmal.workshops.student.impl.model.StudentImpl;
 import patmal.workshops.student.impl.model.TeamImpl;
@@ -13,8 +15,13 @@ import patmal.workshops.student.impl.model.WorkshopImpl;
 /**
  * Keeps the data of one system in memory. The maps are insertion ordered, so every list comes
  * back in creation order.
+ *
+ * <p>Package-private: only the Spring container creates it, and the managers can see nothing but
+ * the {@link WorkshopRepository} interface. One container holds one repository, so every system
+ * has its own data.
  */
-public class InMemoryWorkshopRepository implements WorkshopRepository {
+@Repository
+class InMemoryWorkshopRepository implements WorkshopRepository {
 
     private final Map<String, InstructorImpl> instructors = new LinkedHashMap<>();
     private final Map<String, StudentImpl> students = new LinkedHashMap<>();

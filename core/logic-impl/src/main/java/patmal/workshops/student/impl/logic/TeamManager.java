@@ -8,6 +8,9 @@ import java.util.Set;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
 
 import patmal.workshops.api.model.Instructor;
 import patmal.workshops.api.model.Student;
@@ -26,6 +29,7 @@ import patmal.workshops.student.impl.repository.WorkshopRepository;
  * {@code minTeamSize} and {@code maxTeamSize} students, and may not take its instructor over
  * {@code maxStudentsPerInstructor} students, counted over all the instructor's workshops.
  */
+@Component
 class TeamManager {
 
     private static final Logger LOG = LogManager.getLogger(TeamManager.class);
@@ -36,8 +40,11 @@ class TeamManager {
     private final int maxTeamSize;
     private final int maxStudentsPerInstructor;
 
+    @Autowired
     TeamManager(WorkshopRepository repository, WorkshopManager workshops,
-                int minTeamSize, int maxTeamSize, int maxStudentsPerInstructor) {
+                @Value("${team.min-students:1}") int minTeamSize,
+                @Value("${team.max-students:3}") int maxTeamSize,
+                @Value("${instructor.max-students:5}") int maxStudentsPerInstructor) {
         this.repository = repository;
         this.workshops = workshops;
         this.minTeamSize = minTeamSize;

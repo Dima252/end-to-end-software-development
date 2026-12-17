@@ -20,8 +20,10 @@ import org.junit.jupiter.api.io.TempDir;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import patmal.workshops.api.logic.WorkshopSystem;
 import patmal.workshops.api.model.Instructor;
 import patmal.workshops.api.model.Workshop;
+import patmal.workshops.student.impl.WorkshopSystemFactory;
 
 /**
  * Own tests of the three JSON exports. Each file is read back with Jackson and compared with the
@@ -39,11 +41,11 @@ class JsonExportTest {
     @TempDir
     Path folder;
 
-    private WorkshopSystemImpl system;
+    private WorkshopSystem system;
 
     @BeforeEach
     void createSystem() {
-        system = new WorkshopSystemImpl();
+        system = WorkshopSystemFactory.create();
     }
 
     /**

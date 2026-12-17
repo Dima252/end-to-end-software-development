@@ -37,6 +37,12 @@
             <artifactId>model</artifactId>
         </dependency>
 
+        <!-- Main starts the Spring container itself (AnnotationConfigApplicationContext) -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-context</artifactId>
+        </dependency>
+
         <!-- Main logs through the Log4j API -->
         <dependency>
             <groupId>org.apache.logging.log4j</groupId>

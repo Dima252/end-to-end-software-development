@@ -3,13 +3,14 @@ package patmal.workshops.student.impl.logic;
 import java.io.File;
 import java.util.List;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
+
 import patmal.workshops.api.logic.WorkshopSystem;
 import patmal.workshops.api.model.Instructor;
 import patmal.workshops.api.model.Student;
 import patmal.workshops.api.model.Team;
 import patmal.workshops.api.model.Workshop;
-import patmal.workshops.student.impl.repository.InMemoryWorkshopRepository;
-import patmal.workshops.student.impl.repository.WorkshopRepository;
 
 /**
  * The facade of the system: it holds no rules and no data, and passes every call to one of the
@@ -26,6 +27,7 @@ import patmal.workshops.student.impl.repository.WorkshopRepository;
  *
  * <p>All returned lists are new copies, never {@code null}, and never contain duplicates.
  */
+@Component
 public class WorkshopSystemImpl implements WorkshopSystem {
 
     private final InstructorManager instructors;
@@ -35,17 +37,19 @@ public class WorkshopSystemImpl implements WorkshopSystem {
     private final ExportManager exports;
     private final ImportManager imports;
 
-    /** Every system gets its own repository, so two systems never share data. */
-    public WorkshopSystemImpl() {
-        WorkshopRepository repository = new InMemoryWorkshopRepository();
-        instructors = new InstructorManager(repository);
-        workshops = new WorkshopManager(repository, instructors);
-        students = new StudentManager(repository);
-        // Team limits: min and max students per team, max students per instructor. They move to
-        // application.properties when the system is built by Spring.
-        teams = new TeamManager(repository, workshops, 1, 3, 5);
-        exports = new ExportManager(repository);
-        imports = new ImportManager(students);
+    /**
+     * Called by the Spring container only (package-private): code outside the container gets a
+     * system from the container or from {@code WorkshopSystemFactory}.
+     */
+    @Autowired
+    WorkshopSystemImpl(InstructorManager instructors, WorkshopManager workshops, StudentManager students,
+                       TeamManager teams, ExportManager exports, ImportManager imports) {
+        this.instructors = instructors;
+        this.workshops = workshops;
+        this.students = students;
+        this.teams = teams;
+        this.exports = exports;
+        this.imports = imports;
     }
 
     // ---------------------------------------------------------------- creating things

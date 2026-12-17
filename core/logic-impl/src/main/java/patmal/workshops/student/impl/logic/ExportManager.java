@@ -10,6 +10,8 @@ import java.util.List;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
 
 import tools.jackson.databind.MapperFeature;
 import tools.jackson.databind.ObjectWriter;
@@ -30,6 +32,7 @@ import patmal.workshops.student.impl.repository.WorkshopRepository;
  *
  * <p>An export only reads the system, it never changes it.
  */
+@Component
 class ExportManager {
 
     private static final Logger LOG = LogManager.getLogger(ExportManager.class);
@@ -42,6 +45,7 @@ class ExportManager {
 
     private final WorkshopRepository repository;
 
+    @Autowired
     ExportManager(WorkshopRepository repository) {
         this.repository = repository;
     }

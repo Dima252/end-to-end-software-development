@@ -5,18 +5,22 @@ import java.util.List;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
 
 import patmal.workshops.api.model.Student;
 import patmal.workshops.student.impl.model.StudentImpl;
 import patmal.workshops.student.impl.repository.WorkshopRepository;
 
 /** The rules for students: creating them, and finding the free ones. */
+@Component
 class StudentManager {
 
     private static final Logger LOG = LogManager.getLogger(StudentManager.class);
 
     private final WorkshopRepository repository;
 
+    @Autowired
     StudentManager(WorkshopRepository repository) {
         this.repository = repository;
     }

@@ -30,6 +30,12 @@
             <artifactId>model</artifactId>
         </dependency>
 
+        <!-- The Spring container and its annotations (version from the Spring BOM in the root) -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-context</artifactId>
+        </dependency>
+
         <!-- The managers log through the Log4j API only -->
         <dependency>
             <groupId>org.apache.logging.log4j</groupId>

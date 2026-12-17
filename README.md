@@ -74,6 +74,8 @@ core/pom.xml               aggregator and parent of model-impl and logic-impl
   model-impl/              patmal.workshops.student.impl.model
                              PersonImpl, InstructorImpl, StudentImpl, WorkshopImpl, TeamImpl
   logic-impl/              patmal.workshops.student.impl.WorkshopSystemFactory (the bridge for the tester)
+                           patmal.workshops.student.impl.config
+                             WorkshopSystemConfig (the Spring configuration class)
                            patmal.workshops.student.impl.logic
                              WorkshopSystemImpl (the only WorkshopSystem implementation, a facade)
                              InstructorManager, WorkshopManager, StudentManager, TeamManager,
@@ -99,6 +101,7 @@ All versions are properties in the root pom, and every library is declared in th
 
 | Library | Version | Used in (scope) | Why | Brings with it |
 |---|---|---|---|---|
+| Spring Framework (`spring-context`), through `spring-framework-bom` | 6.2.19 | logic-impl, app (compile) | The container: beans, constructor injection, component scanning, `@Value`. The guide asks for a recent 6.x. The BOM (imported in the root) gives every Spring module the same version. | spring-aop, spring-beans (`@Autowired`, `@Value`), spring-core (with spring-jcl, Spring's logging bridge, which finds the Log4j 2 API by itself), spring-expression (`${...}` and SpEL), all 6.2.19; micrometer-observation 1.15.12 with micrometer-commons (observation hooks of the container, unused here) |
 | Log4j 2 (`log4j-api`, `log4j-core`) | 2.26.1 | `log4j-api`: logic-impl, app (compile). `log4j-core`: app (runtime), logic-impl (test) | Self-contained logging, no extra facade. The code uses only the API; the backend is chosen by the application. | nothing |
 | Apache Commons Validator | 1.11.0 | logic-impl (compile) | E-mail validation (`EmailValidator`), widely used and maintained by Apache | commons-beanutils 1.11.0, commons-digester 2.1 (read the validator's XML rule files), commons-logging 1.4.0 (its logging), commons-collections 3.2.2 (used by beanutils) |
 | Jackson (`tools.jackson.core:jackson-databind`) | 3.2.4 | logic-impl (compile) | The standard Java JSON library. Version 3 is the line Spring Boot 4 uses, which the next exercises need. | jackson-core 3.2.4 (streaming parser and writer), jackson-annotations 2.22 (the annotations are shared by Jackson 2 and 3, so they stay on the 2.x line) |
@@ -115,7 +118,9 @@ Build plugins (versions in the root `pluginManagement`): maven-assembly-plugin 3
 - E-mails are checked with Commons Validator. An invalid or `null` e-mail throws `IllegalArgumentException`.
 - JSON exports (Jackson): arrays in creation order, a missing relation is written as `null`, the nested objects never point back to an ancestor, files are UTF-8 and overwritten, and a missing folder throws `UncheckedIOException`.
 - CSV import (Commons CSV): UTF-8 (a BOM is skipped), the header must be exactly `id,name,email`, and values are not trimmed. The import stops at the first rejected line with `IllegalArgumentException` ("Line N: ..."), keeping the students added before it. A file that cannot be read throws `UncheckedIOException`.
-- The tester (3.0) gets its systems from the bridge `patmal.workshops.student.impl.WorkshopSystemFactory`: every call to `create()` returns a new, independent, empty system.
+- The tester (3.0) gets its systems from the bridge `patmal.workshops.student.impl.WorkshopSystemFactory`: every call to `create()` starts a new Spring container and returns a new, independent, empty system. `Main` starts its own container instead (try-with-resources) and does not use the bridge.
+- The facade, the managers and the in-memory repository are Spring beans (`@Component`, `@Repository`), wired through their constructors. The repository implementation is package-private, so the managers can only use the `WorkshopRepository` interface. The model classes are plain objects, not beans.
+- `java -jar` logs every bean Spring creates (`DefaultListableBeanFactory` at `debug`); the level follows `-Dworkshop.log.level`.
 
 ## EX1 – Workshop Registration (Vanilla Java)
 

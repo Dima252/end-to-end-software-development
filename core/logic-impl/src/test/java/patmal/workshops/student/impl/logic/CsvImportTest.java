@@ -19,7 +19,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import patmal.workshops.api.logic.WorkshopSystem;
 import patmal.workshops.api.model.Student;
+import patmal.workshops.student.impl.WorkshopSystemFactory;
 
 /** Own tests of importStudentDataFromFile (the CSV bonus). */
 class CsvImportTest {
@@ -27,11 +29,11 @@ class CsvImportTest {
     @TempDir
     Path folder;
 
-    private WorkshopSystemImpl system;
+    private WorkshopSystem system;
 
     @BeforeEach
     void createSystem() {
-        system = new WorkshopSystemImpl();
+        system = WorkshopSystemFactory.create();
     }
 
     private File csv(String content) throws IOException {

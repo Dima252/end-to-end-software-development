@@ -15,11 +15,13 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import patmal.workshops.api.logic.WorkshopSystem;
 import patmal.workshops.api.model.Instructor;
 import patmal.workshops.api.model.Person;
 import patmal.workshops.api.model.Student;
 import patmal.workshops.api.model.Team;
 import patmal.workshops.api.model.Workshop;
+import patmal.workshops.student.impl.WorkshopSystemFactory;
 
 /**
  * Own tests, ported from EX1. They complement the course tester and focus on cases it does not
@@ -28,11 +30,11 @@ import patmal.workshops.api.model.Workshop;
  */
 class WorkshopSystemImplTest {
 
-    private WorkshopSystemImpl system;
+    private WorkshopSystem system;
 
     @BeforeEach
     void createSystem() {
-        system = new WorkshopSystemImpl();
+        system = WorkshopSystemFactory.create();
     }
 
     @Test
@@ -204,7 +206,7 @@ class WorkshopSystemImplTest {
     @Test
     @DisplayName("objects from another system are rejected")
     void foreignObjectsRejected() {
-        WorkshopSystemImpl other = new WorkshopSystemImpl();
+        WorkshopSystem other = WorkshopSystemFactory.create();
         Instructor mine = system.createInstructor("i1", "I1", "i1@example.com");
         Workshop myWorkshop = system.createWorkshop("A", "a");
         Instructor foreign = other.createInstructor("i1", "I1", "i1@example.com");
