@@ -1,5 +1,21 @@
 # End to End Software Development
 
+## EX3 – Spring Evolution
+
+The EX2 system, now built by the Spring container. Build, setup and the run commands are the same as in EX2 (below).
+
+### Overriding a setting from the command line
+
+The team limits are read from `application.properties` (`team.min-students`, `team.max-students`, `instructor.max-students`). Any of them can be changed for one run without touching a file:
+
+```
+java -Dteam.max-students=2 -jar app/target/workshop-cli.jar
+```
+
+The `-D` has to come before `-jar`; anything after the jar name is an argument for the application. The log then shows `Team settings: 1 to 2 students per team`, the demo team Alpha (3 students) is rejected with a warning, and `teams.json` holds only team Beta.
+
+Why this works: `@Value("${team.max-students:3}")` does not read the file itself, it asks the container's `Environment`. The environment is an ordered list of property sources, and the first one that has the key wins. The JVM system properties (`-D...`) come first, then the operating system's environment variables, and the file loaded by `@PropertySource` is added last. So a `-D` value hides the one in the file. The `@PostConstruct` check in `TeamManager` still runs on the value that wins, so `-Dteam.max-students=0` stops the container just like a wrong value in the file would.
+
 ## EX2 – Maven Evolution
 
 The EX1 system as a Maven multi-module project, built from the repository root.
@@ -49,7 +65,7 @@ Run the application with:
 java -jar app/target/workshop-cli.jar [students.csv]
 ```
 
-It fills a workshop system with demo data and writes `instructors.json`, `students.json` and `teams.json` to the current folder. The students are imported from the CSV file given as the argument; without an argument, the `students.csv` packed in the jar (`app/src/main/resources/students.csv`) is used. The file is UTF-8 with the header `id,name,email`; values may be quoted, e.g. `s2,"Friedman, Bob",bob@students.edu`. It must list at least 4 students: the first two form team Alpha, the third team Beta, and the rest stay free.
+It fills a workshop system with demo data and writes `instructors.json`, `students.json` and `teams.json` to the current folder. The students are imported from the CSV file given as the argument; without an argument, the `students.csv` packed in the jar (`app/src/main/resources/students.csv`) is used. The file is UTF-8 with the header `id,name,email`; values may be quoted, e.g. `s2,"Friedman, Bob",bob@students.edu`. It must list at least 5 students: the first three form team Alpha, the fourth team Beta, and the rest stay free.
 
 Run the course tester by hand against the uber jar (on Linux / macOS use `:` instead of `;`):
 

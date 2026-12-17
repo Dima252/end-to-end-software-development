@@ -35,8 +35,8 @@ public class Main {
 
     private static final String PACKED_STUDENTS = "/students.csv";
 
-    /** Two students in one team, one in another, and at least one free student. */
-    private static final int MIN_STUDENTS = 4;
+    /** Three students in one team, one in another, and at least one free student. */
+    private static final int MIN_STUDENTS = 5;
 
     public static void main(String[] args) {
         try {
@@ -123,7 +123,7 @@ public class Main {
 
     /**
      * Two instructors and three workshops. The teams are formed from the imported students by
-     * position: the first two are team Alpha, the third is team Beta, the others stay free. The
+     * position: the first three are team Alpha, the fourth is team Beta, the others stay free. The
      * third workshop has no team.
      */
     private static void createDemoData(WorkshopSystem system, List<Student> students) {
@@ -142,7 +142,21 @@ public class Main {
         system.associateWorkshopWithInstructor(dana, maven);
         system.associateWorkshopWithInstructor(yossi, spring);
 
-        system.createTeam("Alpha", java, List.of(students.get(0).getId(), students.get(1).getId()));
-        system.createTeam("Beta", maven, List.of(students.get(2).getId()));
+        createTeamIfAllowed(system, "Alpha", java,
+                List.of(students.get(0).getId(), students.get(1).getId(), students.get(2).getId()));
+        createTeamIfAllowed(system, "Beta", maven, List.of(students.get(3).getId()));
+    }
+
+    /**
+     * The team settings can be changed without touching a file (e.g. {@code -Dteam.max-students=2}),
+     * so a demo team may be rejected. The system has already logged why; the demo goes on without it.
+     */
+    private static void createTeamIfAllowed(WorkshopSystem system, String name, Workshop workshop,
+                                            List<String> studentIds) {
+        try {
+            system.createTeam(name, workshop, studentIds);
+        } catch (IllegalArgumentException e) {
+            LOG.info("Team {} not created, the demo goes on without it", name);
+        }
     }
 }

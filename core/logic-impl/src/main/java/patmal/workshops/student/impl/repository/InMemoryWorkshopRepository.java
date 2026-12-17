@@ -5,6 +5,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import jakarta.annotation.PreDestroy;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.springframework.stereotype.Repository;
 
 import patmal.workshops.student.impl.model.InstructorImpl;
@@ -22,6 +25,8 @@ import patmal.workshops.student.impl.model.WorkshopImpl;
  */
 @Repository
 class InMemoryWorkshopRepository implements WorkshopRepository {
+
+    private static final Logger LOG = LogManager.getLogger(InMemoryWorkshopRepository.class);
 
     private final Map<String, InstructorImpl> instructors = new LinkedHashMap<>();
     private final Map<String, StudentImpl> students = new LinkedHashMap<>();
@@ -107,5 +112,14 @@ class InMemoryWorkshopRepository implements WorkshopRepository {
     @Override
     public List<TeamImpl> findAllTeams() {
         return new ArrayList<>(teams.values());
+    }
+
+    // ---------------------------------------------------------------- lifecycle
+
+    /** Called by the container when it closes: what the system held at that moment. */
+    @PreDestroy
+    void logContentsOnClose() {
+        LOG.info("System closing with students: {}, teams: {}, workshops: {}",
+                students.size(), teams.size(), workshops.size());
     }
 }

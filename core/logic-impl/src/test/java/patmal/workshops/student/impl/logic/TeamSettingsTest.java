@@ -18,12 +18,13 @@ import org.springframework.core.env.MapPropertySource;
 
 import patmal.workshops.api.logic.WorkshopSystem;
 import patmal.workshops.api.model.Workshop;
+import patmal.workshops.student.impl.WorkshopSystemFactory;
 import patmal.workshops.student.impl.config.WorkshopSystemConfig;
 
 /**
  * The team settings come from application.properties and can be overridden by a property source
- * with a higher precedence (here a map, in the application JVM system properties). Settings that
- * make no sense stop the container from starting.
+ * with a higher precedence (a map, or the JVM system properties). Settings that make no sense stop
+ * the container from starting.
  */
 class TeamSettingsTest {
 
@@ -59,6 +60,26 @@ class TeamSettingsTest {
             assertThrows(IllegalArgumentException.class,
                     () -> system.createTeam("Three", w, List.of("s1", "s2", "s3")), "3 > 2");
             assertEquals(1, system.createTeam("Two", w, List.of("s1", "s2")).getId(), "2 students are fine");
+        }
+    }
+
+    @Test
+    @DisplayName("a JVM system property (-Dteam.max-students=2) replaces the value of application.properties")
+    void systemPropertyOverridesTheFile() {
+        System.setProperty("team.max-students", "2");
+        try {
+            WorkshopSystem system = WorkshopSystemFactory.create();
+            Workshop w = system.createWorkshop("A", "a");
+            system.associateWorkshopWithInstructor(system.createInstructor("i1", "I1", "i1@example.com"), w);
+            for (String id : List.of("s1", "s2", "s3")) {
+                system.createStudent(id, id, id + "@example.com");
+            }
+
+            assertThrows(IllegalArgumentException.class,
+                    () -> system.createTeam("Three", w, List.of("s1", "s2", "s3")), "3 > 2");
+            assertEquals(1, system.createTeam("Two", w, List.of("s1", "s2")).getId(), "2 students are fine");
+        } finally {
+            System.clearProperty("team.max-students");
         }
     }
 
