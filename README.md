@@ -18,7 +18,7 @@ Windows (cmd or PowerShell):
 ```
 .\mvnw.cmd install:install-file "-Dfile=lib/model-2.0.jar" "-DgroupId=patmal.workshops" "-DartifactId=model" "-Dversion=2.0" "-Dpackaging=jar" "-DgeneratePom=true"
 .\mvnw.cmd install:install-file "-Dfile=lib/logic-2.0.jar" "-DgroupId=patmal.workshops" "-DartifactId=logic" "-Dversion=2.0" "-Dpackaging=jar" "-DgeneratePom=true"
-.\mvnw.cmd install:install-file "-Dfile=lib/workshop-tester-2.0.jar" "-DgroupId=patmal.workshops" "-DartifactId=workshop-tester" "-Dversion=2.0" "-Dpackaging=jar" "-DgeneratePom=true"
+.\mvnw.cmd install:install-file "-Dfile=lib/workshop-tester-3.0.jar" "-DgroupId=patmal.workshops" "-DartifactId=workshop-tester" "-Dversion=3.0" "-Dpackaging=jar" "-DgeneratePom=true"
 ```
 
 Linux / macOS:
@@ -26,7 +26,7 @@ Linux / macOS:
 ```
 ./mvnw install:install-file "-Dfile=lib/model-2.0.jar" "-DgroupId=patmal.workshops" "-DartifactId=model" "-Dversion=2.0" "-Dpackaging=jar" "-DgeneratePom=true"
 ./mvnw install:install-file "-Dfile=lib/logic-2.0.jar" "-DgroupId=patmal.workshops" "-DartifactId=logic" "-Dversion=2.0" "-Dpackaging=jar" "-DgeneratePom=true"
-./mvnw install:install-file "-Dfile=lib/workshop-tester-2.0.jar" "-DgroupId=patmal.workshops" "-DartifactId=workshop-tester" "-Dversion=2.0" "-Dpackaging=jar" "-DgeneratePom=true"
+./mvnw install:install-file "-Dfile=lib/workshop-tester-3.0.jar" "-DgroupId=patmal.workshops" "-DartifactId=workshop-tester" "-Dversion=3.0" "-Dpackaging=jar" "-DgeneratePom=true"
 ```
 
 `-DgeneratePom=true` matters: each jar carries its own `pom.xml` inside `META-INF/maven/`, and that pom refers to a parent (`patmal.workshops:workshops-aggregator:1.0-SNAPSHOT`) that is not available. Without the flag, `install:install-file` installs that embedded pom and the build fails with "Failed to read artifact descriptor for patmal.workshops:model:jar:2.0". With the flag, a minimal pom (coordinates only) is generated instead.
@@ -54,7 +54,7 @@ It fills a workshop system with demo data and writes `instructors.json`, `studen
 Run the course tester by hand against the uber jar (on Linux / macOS use `:` instead of `;`):
 
 ```
-java -cp "lib/workshop-tester-2.0.jar;app/target/workshop-cli.jar" patmal.workshops.main.Main
+java -cp "lib/workshop-tester-3.0.jar;app/target/workshop-cli.jar" patmal.workshops.main.Main
 ```
 
 The log level of the own code is `info` by default and can be changed with `-Dworkshop.log.level=...` (for example `warn` or `error`); the build's tester run uses `error`, so that only the tester's report is shown.
@@ -73,7 +73,8 @@ pom.xml                    root: aggregator of core and app, parent of every mod
 core/pom.xml               aggregator and parent of model-impl and logic-impl
   model-impl/              patmal.workshops.student.impl.model
                              PersonImpl, InstructorImpl, StudentImpl, WorkshopImpl, TeamImpl
-  logic-impl/              patmal.workshops.student.impl.logic
+  logic-impl/              patmal.workshops.student.impl.WorkshopSystemFactory (the bridge for the tester)
+                           patmal.workshops.student.impl.logic
                              WorkshopSystemImpl (the only WorkshopSystem implementation, a facade)
                              InstructorManager, WorkshopManager, StudentManager, TeamManager,
                              ExportManager, ImportManager (the rules), Validation
@@ -103,7 +104,7 @@ All versions are properties in the root pom, and every library is declared in th
 | Jackson (`tools.jackson.core:jackson-databind`) | 3.2.4 | logic-impl (compile) | The standard Java JSON library. Version 3 is the line Spring Boot 4 uses, which the next exercises need. | jackson-core 3.2.4 (streaming parser and writer), jackson-annotations 2.22 (the annotations are shared by Jackson 2 and 3, so they stay on the 2.x line) |
 | Apache Commons CSV | 1.14.1 | logic-impl (compile) | CSV import (bonus): quoted values, commas inside values, header check | commons-io 2.20.0, commons-codec 1.19.0 (internal helpers of commons-csv) |
 | JUnit Jupiter (`junit-jupiter`) | 6.1.3 | logic-impl (test) | Own unit tests | the JUnit API, params and engine, junit-platform, opentest4j, apiguardian-api, jspecify (all test scope) |
-| Course tester (`workshop-tester`) | 2.0 | app (test) | Runs in `verify`. Test scope keeps it out of the uber jar. | nothing (generated pom) |
+| Course tester (`workshop-tester`) | 3.0 | app (test) | Runs in `verify`. Test scope keeps it out of the uber jar. | nothing (generated pom) |
 
 Build plugins (versions in the root `pluginManagement`): maven-assembly-plugin 3.8.0 (uber jar, `jar-with-dependencies`), exec-maven-plugin 3.6.4 (tester in `verify`), maven-dependency-plugin 3.11.0 (finds the tester jar for the class path; Maven's default 3.7.0 cannot read Java 25 class files, so `dependency:analyze` failed), plus the default lifecycle plugins (clean, resources, compiler, surefire, jar, install) pinned to current releases.
 
@@ -114,7 +115,7 @@ Build plugins (versions in the root `pluginManagement`): maven-assembly-plugin 3
 - E-mails are checked with Commons Validator. An invalid or `null` e-mail throws `IllegalArgumentException`.
 - JSON exports (Jackson): arrays in creation order, a missing relation is written as `null`, the nested objects never point back to an ancestor, files are UTF-8 and overwritten, and a missing folder throws `UncheckedIOException`.
 - CSV import (Commons CSV): UTF-8 (a BOM is skipped), the header must be exactly `id,name,email`, and values are not trimmed. The import stops at the first rejected line with `IllegalArgumentException` ("Line N: ..."), keeping the students added before it. A file that cannot be read throws `UncheckedIOException`.
-- The uber jar holds exactly one public `WorkshopSystem` implementation, so the tester finds it by scanning the class path.
+- The tester (3.0) gets its systems from the bridge `patmal.workshops.student.impl.WorkshopSystemFactory`: every call to `create()` returns a new, independent, empty system.
 
 ## EX1 – Workshop Registration (Vanilla Java)
 

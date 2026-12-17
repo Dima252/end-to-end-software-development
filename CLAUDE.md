@@ -28,12 +28,12 @@ The course gives interface-only jars plus a tester. They are installed into `~/.
 |---|---|---|
 | `patmal.workshops` | `model` | `2.0` |
 | `patmal.workshops` | `logic` | `2.0` |
-| `patmal.workshops` | `workshop-tester` | `2.0` |
+| `patmal.workshops` | `workshop-tester` | `3.0` (EX3; 2.0 was the EX2 tester) |
 
 - API packages: `patmal.workshops.api.model` (Person, Instructor, Student, Workshop, Team) and `patmal.workshops.api.logic` (WorkshopSystem).
 - Install them with `-DgeneratePom=true`: each jar embeds a pom whose parent (`workshops-aggregator:1.0-SNAPSHOT`) does not exist, and without the flag `install:install-file` uses that pom and the build fails. The generated pom has no dependencies, so anything that depends on `logic` must also declare `model`.
 - Inspect a new API version with `javap -cp <jar> <class>` before coding against it.
-- The tester finds the implementation by scanning the classpath for a public, non-abstract class implementing `WorkshopSystem` with a public no-arg constructor. **Exactly one** such class may be on the classpath, or the uber jar, or it fails.
+- The tester (3.0) gets the system only through the bridge `patmal.workshops.student.impl.WorkshopSystemFactory`: a public final class with `public static WorkshopSystem create()`, returning a new, independent, empty system on every call (no static state). The name is fixed. It loads it with `Class.forName`; `-Dworkshop.factory.class=...` overrides the name (handy for trying out a class outside the repo). Exit code 2 = bridge not found, 1 = a check failed.
 
 ## Maven rules (graded)
 
@@ -51,7 +51,7 @@ The course gives interface-only jars plus a tester. They are installed into `~/.
 - Build everything: `mvn clean install` (or `./mvnw` / `mvnw.cmd` if the wrapper is present; Maven is not on PATH on this machine)
 - Dependency tree: `mvn dependency:tree`
 - Run the tester against the uber jar (Windows uses `;`, Linux/macOS `:`):
-  `java -cp "lib/workshop-tester-2.0.jar;app/target/workshop-cli.jar" patmal.workshops.main.Main`
+  `java -cp "lib/workshop-tester-3.0.jar;app/target/workshop-cli.jar" patmal.workshops.main.Main`
 - The expected result is `RESULT: ALL OK`. Run the tester before every commit that touches the implementation.
 - EX1 (legacy): `Ex1\build.cmd` compiles, runs own tests and the EX1 tester.
 

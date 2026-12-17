@@ -41,7 +41,9 @@ public class WorkshopSystemImpl implements WorkshopSystem {
         instructors = new InstructorManager(repository);
         workshops = new WorkshopManager(repository, instructors);
         students = new StudentManager(repository);
-        teams = new TeamManager(repository, workshops);
+        // Team limits: min and max students per team, max students per instructor. They move to
+        // application.properties when the system is built by Spring.
+        teams = new TeamManager(repository, workshops, 1, 3, 5);
         exports = new ExportManager(repository);
         imports = new ImportManager(students);
     }

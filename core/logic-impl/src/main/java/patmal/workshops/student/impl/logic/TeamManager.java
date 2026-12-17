@@ -21,6 +21,10 @@ import patmal.workshops.student.impl.repository.WorkshopRepository;
 /**
  * The rules for teams: creating them, and answering the questions that go through teams (the
  * students of a workshop or of an instructor).
+ *
+ * <p>A team registers only to a workshop that has an instructor, has between
+ * {@code minTeamSize} and {@code maxTeamSize} students, and may not take its instructor over
+ * {@code maxStudentsPerInstructor} students, counted over all the instructor's workshops.
  */
 class TeamManager {
 
@@ -28,18 +32,31 @@ class TeamManager {
 
     private final WorkshopRepository repository;
     private final WorkshopManager workshops;
+    private final int minTeamSize;
+    private final int maxTeamSize;
+    private final int maxStudentsPerInstructor;
 
-    TeamManager(WorkshopRepository repository, WorkshopManager workshops) {
+    TeamManager(WorkshopRepository repository, WorkshopManager workshops,
+                int minTeamSize, int maxTeamSize, int maxStudentsPerInstructor) {
         this.repository = repository;
         this.workshops = workshops;
+        this.minTeamSize = minTeamSize;
+        this.maxTeamSize = maxTeamSize;
+        this.maxStudentsPerInstructor = maxStudentsPerInstructor;
     }
 
     Team create(String name, Workshop workshop, List<String> members) {
         try {
             WorkshopImpl knownWorkshop = workshops.resolve(workshop);
+            Instructor instructor = knownWorkshop.getInstructor();
+            if (instructor == null) {
+                throw new IllegalArgumentException(
+                        "Workshop " + knownWorkshop.getId() + " has no instructor, so no team can register to it");
+            }
             Validation.requireNonNull(members, "Team members");
-            if (members.isEmpty()) {
-                throw new IllegalArgumentException("A team must have at least one student");
+            if (members.size() < minTeamSize || members.size() > maxTeamSize) {
+                throw new IllegalArgumentException("A team must have between " + minTeamSize + " and "
+                        + maxTeamSize + " students, got " + members.size());
             }
 
             // Validate all members before changing anything.
@@ -58,6 +75,13 @@ class TeamManager {
                             "Student '" + studentId + "' is already in team '" + student.getTeamName() + "'");
                 }
                 teamStudents.add(student);
+            }
+
+            // The new members are free, so none of them is counted among the instructor's students yet.
+            int instructorStudents = getStudentsOfInstructor(instructor.getId()).size() + teamStudents.size();
+            if (instructorStudents > maxStudentsPerInstructor) {
+                throw new IllegalArgumentException("Instructor '" + instructor.getId() + "' would have "
+                        + instructorStudents + " students, the maximum is " + maxStudentsPerInstructor);
             }
 
             // Everything is valid - only now take an id and apply the change.

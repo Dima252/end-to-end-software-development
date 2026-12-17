@@ -28,7 +28,7 @@
 
         <!-- Given course jars (installed with install:install-file, see README.md) -->
         <workshops.api.version>2.0</workshops.api.version>
-        <workshops.tester.version>2.0</workshops.tester.version>
+        <workshops.tester.version>3.0</workshops.tester.version>
 
         <!-- Library versions -->
         <log4j.version>2.26.1</log4j.version>

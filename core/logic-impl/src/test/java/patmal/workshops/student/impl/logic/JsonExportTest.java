@@ -32,6 +32,10 @@ class JsonExportTest {
 
     private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
+    /** The details of instructor i1, as every export writes them. */
+    private static final String DANA = """
+            { "id": "i1", "name": "Dana Levi", "email": "dana@univ.edu" }""";
+
     @TempDir
     Path folder;
 
@@ -43,8 +47,9 @@ class JsonExportTest {
     }
 
     /**
-     * i1 teaches w1 (team Alpha: s1, s2) and w2 (no teams); i2 teaches nothing.
-     * w3 has no instructor (team Beta: s3); s4 stays free.
+     * i1 teaches w1 (team Alpha: s1, s2), w2 (no teams) and w3 (team Beta: s3); i2 teaches
+     * nothing; s4 stays free. (A team needs a workshop with an instructor, so every team's
+     * workshop has one.)
      */
     private void fillDemoData() {
         Instructor i1 = system.createInstructor("i1", "Dana Levi", "dana@univ.edu");
@@ -54,6 +59,7 @@ class JsonExportTest {
         Workshop w3 = system.createWorkshop("Git", "Versions");
         system.associateWorkshopWithInstructor(i1, w1);
         system.associateWorkshopWithInstructor(i1, w2);
+        system.associateWorkshopWithInstructor(i1, w3);
         system.createStudent("s1", "Alice", "alice@students.edu");
         system.createStudent("s2", "Bob", "bob@students.edu");
         system.createStudent("s3", "Carol", "carol@students.edu");
@@ -77,7 +83,10 @@ class JsonExportTest {
                         "teams": [ { "id": 1, "name": "Alpha", "students": [
                             { "id": "s1", "name": "Alice", "email": "alice@students.edu" },
                             { "id": "s2", "name": "Bob", "email": "bob@students.edu" } ] } ] },
-                      { "id": 2, "name": "Maven", "description": "Builds", "teams": [] } ] },
+                      { "id": 2, "name": "Maven", "description": "Builds", "teams": [] },
+                      { "id": 3, "name": "Git", "description": "Versions",
+                        "teams": [ { "id": 2, "name": "Beta", "students": [
+                            { "id": "s3", "name": "Carol", "email": "carol@students.edu" } ] } ] } ] },
                   { "id": "i2", "name": "Noa Bar", "email": "noa@univ.edu", "workshops": [] } ]
                 """), read(file));
     }
@@ -100,13 +109,13 @@ class JsonExportTest {
                   { "id": "s2", "name": "Bob", "email": "bob@students.edu", "team": %s },
                   { "id": "s3", "name": "Carol", "email": "carol@students.edu",
                     "team": { "id": 2, "name": "Beta", "studentIds": [ "s3" ],
-                      "workshop": { "id": 3, "name": "Git", "description": "Versions", "instructor": null } } },
+                      "workshop": { "id": 3, "name": "Git", "description": "Versions", "instructor": %s } } },
                   { "id": "s4", "name": "David", "email": "david@students.edu", "team": null } ]
-                """.formatted(alpha, alpha)), read(file));
+                """.formatted(alpha, alpha, DANA)), read(file));
     }
 
     @Test
-    @DisplayName("teams export: team -> student details, workshop -> instructor (or null)")
+    @DisplayName("teams export: team -> student details, workshop -> instructor")
     void teamsExport() {
         fillDemoData();
         File file = folder.resolve("teams.json").toFile();
@@ -121,8 +130,8 @@ class JsonExportTest {
                       "instructor": { "id": "i1", "name": "Dana Levi", "email": "dana@univ.edu" } } },
                   { "id": 2, "name": "Beta",
                     "students": [ { "id": "s3", "name": "Carol", "email": "carol@students.edu" } ],
-                    "workshop": { "id": 3, "name": "Git", "description": "Versions", "instructor": null } } ]
-                """), read(file));
+                    "workshop": { "id": 3, "name": "Git", "description": "Versions", "instructor": %s } } ]
+                """.formatted(DANA)), read(file));
     }
 
     @Test
@@ -192,6 +201,7 @@ class JsonExportTest {
         assertEquals("s4", system.getFreeStudents().get(0).getId(), "free student");
         assertEquals(4, system.createWorkshop("New", "n").getId(), "next workshop id");
 
+        system.associateWorkshopWithInstructor(system.getInstructor("i2"), system.getWorkshop(4));
         system.createTeam("Gamma", system.getWorkshop(4), List.of("s4"));
         system.exportStudentsDataToJson(file);
         assertEquals("Gamma", read(file).get(3).get("team").get("name").asString(), "s4 after the change");

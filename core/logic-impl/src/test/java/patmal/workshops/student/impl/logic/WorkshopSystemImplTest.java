@@ -38,8 +38,9 @@ class WorkshopSystemImplTest {
     @Test
     @DisplayName("ids are sequential from 1 and kept per kind")
     void sequentialIds() {
-        Workshop w1 = system.createWorkshop("A", "a");
-        Workshop w2 = system.createWorkshop("B", "b");
+        Instructor i1 = system.createInstructor("i1", "I1", "i1@example.com");
+        Workshop w1 = workshop(i1, "A");
+        Workshop w2 = workshop(i1, "B");
         system.createStudent("s1", "S1", "s1@example.com");
         system.createStudent("s2", "S2", "s2@example.com");
         Team t1 = system.createTeam("T1", w2, List.of("s1"));
@@ -65,7 +66,7 @@ class WorkshopSystemImplTest {
     @Test
     @DisplayName("team mates exclude the student")
     void teamMatesExcludeSelf() {
-        Workshop w = system.createWorkshop("A", "a");
+        Workshop w = workshop(system.createInstructor("i1", "I1", "i1@example.com"), "A");
         for (String id : List.of("s1", "s2", "s3")) {
             system.createStudent(id, id, id + "@example.com");
         }
@@ -79,7 +80,7 @@ class WorkshopSystemImplTest {
     @Test
     @DisplayName("rejected createTeam is atomic and consumes no id")
     void rejectedTeamIsAtomic() {
-        Workshop w = system.createWorkshop("A", "a");
+        Workshop w = workshop(system.createInstructor("i1", "I1", "i1@example.com"), "A");
         system.createStudent("s1", "S1", "s1@example.com");
         system.createStudent("s2", "S2", "s2@example.com");
         system.createStudent("s3", "S3", "s3@example.com");
@@ -142,7 +143,7 @@ class WorkshopSystemImplTest {
     @Test
     @DisplayName("empty and null member lists are rejected")
     void emptyTeamRejected() {
-        Workshop w = system.createWorkshop("A", "a");
+        Workshop w = workshop(system.createInstructor("i1", "I1", "i1@example.com"), "A");
 
         assertThrows(IllegalArgumentException.class,
                 () -> system.createTeam("Empty", w, List.of()), "empty members");
@@ -157,11 +158,10 @@ class WorkshopSystemImplTest {
     void reassociateWorkshop() {
         Instructor i1 = system.createInstructor("i1", "I1", "i1@example.com");
         Instructor i2 = system.createInstructor("i2", "I2", "i2@example.com");
-        Workshop w = system.createWorkshop("A", "a");
+        Workshop w = workshop(i1, "A");
         system.createStudent("s1", "S1", "s1@example.com");
         system.createTeam("T", w, List.of("s1"));
 
-        system.associateWorkshopWithInstructor(i1, w);
         system.associateWorkshopWithInstructor(i2, w);
 
         assertSame(i2, w.getInstructor(), "workshop instructor");
@@ -190,14 +190,13 @@ class WorkshopSystemImplTest {
         Instructor i1 = system.createInstructor("i1", "I1", "i1@example.com");
         Workshop first = system.createWorkshop("A", "a");
         Workshop second = system.createWorkshop("B", "b");
-        system.createStudent("s1", "S1", "s1@example.com");
-        system.createStudent("s2", "S2", "s2@example.com");
-        system.createTeam("T1", first, List.of("s1"));
-        system.createTeam("T2", second, List.of("s2"));
-
-        // Assigned in the opposite order of creation.
+        // Assigned in the opposite order of creation, and the teams in the opposite order too.
         system.associateWorkshopWithInstructor(i1, second);
         system.associateWorkshopWithInstructor(i1, first);
+        system.createStudent("s1", "S1", "s1@example.com");
+        system.createStudent("s2", "S2", "s2@example.com");
+        system.createTeam("T2", second, List.of("s2"));
+        system.createTeam("T1", first, List.of("s1"));
 
         assertEquals(List.of("s1", "s2"), ids(system.getStudentsOfInstructor("i1")), "creation order");
     }
@@ -265,17 +264,101 @@ class WorkshopSystemImplTest {
     }
 
     @Test
-    @DisplayName("student instructor follows a later association")
+    @DisplayName("student instructor follows a later re-association")
     void instructorDerivedLive() {
-        Workshop w = system.createWorkshop("A", "a");
+        Instructor i1 = system.createInstructor("i1", "I1", "i1@example.com");
+        Instructor i2 = system.createInstructor("i2", "I2", "i2@example.com");
+        Workshop w = workshop(i1, "A");
         system.createStudent("s1", "S1", "s1@example.com");
         system.createTeam("T", w, List.of("s1"));
-        assertNull(system.getStudent("s1").getInstructor(), "no instructor yet");
+        assertSame(i1, system.getStudent("s1").getInstructor(), "instructor at registration");
 
+        system.associateWorkshopWithInstructor(i2, w);
+
+        assertSame(i2, system.getStudent("s1").getInstructor(), "instructor after re-association");
+    }
+
+    // ---------------------------------------------------------------- the EX3 team rules
+
+    @Test
+    @DisplayName("a team has between 1 and 3 students; a rejected team changes nothing and uses no id")
+    void teamSizeLimits() {
+        Workshop w = workshop(system.createInstructor("i1", "I1", "i1@example.com"), "A");
+        students("s1", "s2", "s3", "s4");
+
+        assertThrows(IllegalArgumentException.class,
+                () -> system.createTeam("Too Big", w, List.of("s1", "s2", "s3", "s4")), "4 students");
+        assertThrows(IllegalArgumentException.class,
+                () -> system.createTeam("Nobody", w, List.of()), "no students");
+        assertEquals(0, system.getTeams().size(), "no team created");
+        assertEquals(List.of("s1", "s2", "s3", "s4"), ids(system.getFreeStudents()), "nobody in a team");
+
+        assertEquals(1, system.createTeam("Three", w, List.of("s1", "s2", "s3")).getId(), "3 students, id 1");
+        assertEquals(2, system.createTeam("One", w, List.of("s4")).getId(), "1 student, id 2");
+    }
+
+    @Test
+    @DisplayName("an instructor has at most 5 students over all workshops; other instructors are not affected")
+    void instructorStudentLimit() {
         Instructor i1 = system.createInstructor("i1", "I1", "i1@example.com");
-        system.associateWorkshopWithInstructor(i1, w);
+        Instructor i2 = system.createInstructor("i2", "I2", "i2@example.com");
+        Workshop first = workshop(i1, "A");
+        Workshop second = workshop(i1, "B");
+        Workshop other = workshop(i2, "C");
+        students("s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8");
 
-        assertSame(i1, system.getStudent("s1").getInstructor(), "instructor after association");
+        system.createTeam("T1", first, List.of("s1", "s2", "s3"));
+        system.createTeam("T2", second, List.of("s4", "s5"));
+        assertEquals(5, system.getStudentsOfInstructor("i1").size(), "i1 reaches exactly 5");
+
+        assertThrows(IllegalArgumentException.class,
+                () -> system.createTeam("T3", second, List.of("s6")), "a 6th student in another workshop of i1");
+        assertEquals(5, system.getStudentsOfInstructor("i1").size(), "i1 still has 5");
+        assertEquals(2, system.getTeams().size(), "no team created");
+
+        assertEquals(3, system.createTeam("T3", other, List.of("s6", "s7", "s8")).getId(),
+                "i2 is not affected, and the rejected team used no id");
+    }
+
+    @Test
+    @DisplayName("the limit counts students, not teams")
+    void instructorLimitCountsStudents() {
+        Workshop w = workshop(system.createInstructor("i1", "I1", "i1@example.com"), "A");
+        students("s1", "s2", "s3", "s4", "s5", "s6");
+        system.createTeam("T1", w, List.of("s1", "s2", "s3"));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> system.createTeam("T2", w, List.of("s4", "s5", "s6")), "3 + 3 students");
+        assertEquals(2, system.createTeam("T2", w, List.of("s4", "s5")).getId(), "3 + 2 students");
+    }
+
+    @Test
+    @DisplayName("a team registers only to a workshop that has an instructor")
+    void workshopNeedsInstructor() {
+        Instructor i1 = system.createInstructor("i1", "I1", "i1@example.com");
+        Workshop w = system.createWorkshop("A", "a");
+        students("s1");
+
+        assertThrows(IllegalArgumentException.class,
+                () -> system.createTeam("Early Birds", w, List.of("s1")), "no instructor");
+        assertEquals(0, system.getTeams().size(), "no team created");
+        assertEquals(List.of("s1"), ids(system.getFreeStudents()), "s1 still free");
+
+        system.associateWorkshopWithInstructor(i1, w);
+        assertEquals(1, system.createTeam("Early Birds", w, List.of("s1")).getId(), "accepted with id 1");
+    }
+
+    /** A new workshop, taught by the given instructor. */
+    private Workshop workshop(Instructor instructor, String name) {
+        Workshop workshop = system.createWorkshop(name, name.toLowerCase());
+        system.associateWorkshopWithInstructor(instructor, workshop);
+        return workshop;
+    }
+
+    private void students(String... ids) {
+        for (String id : ids) {
+            system.createStudent(id, id.toUpperCase(), id + "@example.com");
+        }
     }
 
     private static List<String> ids(List<? extends Person> people) {
