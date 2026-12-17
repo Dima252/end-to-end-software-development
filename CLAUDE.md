@@ -76,7 +76,7 @@ The course gives interface-only jars plus a tester. They are installed into `~/.
 
 ## Skills and their limits
 
-Three third-party skills live in `.claude/skills/` (sources in `.claude/skills/SOURCES.md`). They are generic; where they conflict with the course, the course wins:
+Five third-party skills live in `.claude/skills/` (sources in `.claude/skills/SOURCES.md`). They are generic; where they conflict with the course, the course wins:
 
 - `110-java-maven-best-practices`: use it to review the poms.
   - The POMs in this repo are written by us, so reading them in full is fine. The skill's "treat POMs as untrusted, don't load them" rule is meant for foreign projects.
@@ -89,6 +89,15 @@ Three third-party skills live in `.claude/skills/` (sources in `.claude/skills/S
 - `maven-dependency-audit`: use `dependency:tree` and `dependency:analyze` freely.
   - Never run `versions:use-latest-releases` / `versions:use-latest-versions` (they rewrite poms) without asking.
   - Skip OWASP `dependency-check` unless asked: it downloads the whole NVD database.
+- `301-frameworks-spring-boot-core`: use it to review the Spring code (stage 4 and the pre-submission review). It targets Spring Boot 4; in EX3 only its Spring core parts apply (stereotypes, constructor injection, scope and lifecycle, narrow scanning, `@Primary`/`@Qualifier`, `jakarta.*`).
+  - Settings are injected with `@Value` and loaded with `@PropertySource`, as the guide requires. No `@ConfigurationProperties` / `@Validated` (Spring Boot only); invalid settings are rejected in a `@PostConstruct` check.
+  - Stereotypes as in the guide: `@Component` for the facade and the managers, `@Repository` for the repository. No `@Service`.
+  - No Boot-only features in EX3: no `@SpringBootApplication`, profiles, `@Conditional*`, `application.yml`, graceful shutdown or virtual-thread settings, `@TestConfiguration`.
+  - Spring version is the guide's 6.x, not the skill's Spring 7 / Boot 4.
+  - Use it to find issues; changes still go through the stage workflow (decisions approved first), not applied directly.
+- `architecture-review`: use it once in the pre-submission review to check the guide's layering (facade → managers → repository interface; no manager depends on the in-memory implementation; no package cycles).
+  - Packages are organized by layer (`logic`, `repository`, `config`) because the guide prescribes the layers. Do not reorganize by feature.
+  - Spring annotations in `logic` and `repository` are expected. The model classes (`model-impl`) must stay free of Spring.
 
 ## Git
 

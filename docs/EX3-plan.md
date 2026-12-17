@@ -69,7 +69,7 @@ Checks in this order, all before any change: the workshop is known → it has an
 | 1 | Repository layer in plain Java: `WorkshopRepository` + in-memory implementation; managers keep no data; `JsonExporter` → `ExportManager`, `CsvImporter` → `ImportManager` | 2.0: ALL OK | |
 | 2 | The new rules in `createTeam`. The limits are temporary constants in `TeamManager`, replaced by settings in stage 5. JUnit tests adapted and added. If a tester 2.0 flow conflicts with a new rule, stop and decide. | 2.0: ALL OK | |
 | 3 | Bridge and tester 3.0: `WorkshopSystemFactory` (returns `new WorkshopSystemImpl()` for now), tester 3.0 installed and run in `verify`, README install commands, tester 2.0 jar removed, CLAUDE.md tester rules | 3.0: ALL OK (19 flows) | |
-| 4 | Spring container: BOM, `spring-context`, `@Component` / `@Repository` / `@Autowired` constructors, `WorkshopSystemConfig`, the bridge starts a container, `Main` uses the context, bean-creation logging, JUnit through the bridge. `dependency:tree` explained. Uber jar contents checked. | 3.0: ALL OK | |
+| 4 | Spring container: BOM, `spring-context`, `@Component` / `@Repository` / `@Autowired` constructors, `WorkshopSystemConfig`, the bridge starts a container, `Main` uses the context, bean-creation logging, JUnit through the bridge. `dependency:tree` explained. Uber jar contents checked. Spring code checked with the `301-frameworks-spring-boot-core` skill. | 3.0: ALL OK | |
 | 5 | Settings: `application.properties`, `@Value` in `TeamManager`, `jakarta.annotation-api`, `@PostConstruct` check, tests for invalid settings. Deliberate break `team.max-students=4` fails `verify` (not committed). | 3.0: ALL OK | |
 | 6 | Bonuses: 8.1 `-Dteam.max-students=2` demonstrated and explained in the README; 8.2 `@PreDestroy` in the repository logs the counts at `info` | 3.0: ALL OK | |
 | 7 | Cleanup: README EX3 section (structure, libraries with transitive deps, design notes), CLAUDE.md | 3.0: ALL OK | |
@@ -89,7 +89,7 @@ Same procedure as EX2 stage 13, on the final state of `main`. Every problem foun
 6. **Build rules.** No version in any child pom, every version a root property, Spring through the BOM. `dependency:tree` and `dependency:analyze` explained.
 7. **Deliberate break.** `team.max-students=4` makes `verify` fail because of the tester (with `-Dmaven.test.failure.ignore=true` if the own tests catch it first). Reverted, never committed.
 8. **Settings.** Nonsensical settings stop the container. `-Dteam.max-students=2` rejects a team of 3 (bonus 8.1).
-9. **Code review.** `java-code-review` skill within the API contract.
+9. **Code review.** `java-code-review` within the API contract, `301-frameworks-spring-boot-core` on the Spring code, and `architecture-review` on the layering (all with the overrides in CLAUDE.md).
 10. **Guide checklist.** Walk through the guide section by section and note the evidence for every requirement.
 
 ## Submission
