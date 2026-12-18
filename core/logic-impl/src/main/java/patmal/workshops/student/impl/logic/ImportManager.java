@@ -86,7 +86,7 @@ class ImportManager {
                 CSVRecord line = records.next();
                 long lineNumber = parser.getCurrentLineNumber();
                 if (line.size() != HEADER.size()) {
-                    throw new IllegalArgumentException("Line " + lineNumber + ": expected 3 values, found "
+                    throw new IllegalArgumentException("Line " + lineNumber + ": expected " + HEADER.size() + " values, found "
                             + line.size());
                 }
                 try {

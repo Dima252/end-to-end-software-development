@@ -111,7 +111,7 @@ app/                       patmal.workshops.student.impl.app.Main
 lib/                       given API jars and tester (installed into ~/.m2, see above)
 .mvn/wrapper/, mvnw, mvnw.cmd   Maven Wrapper
 Ex1/                       EX1, kept unchanged (see below)
-docs/                      exercise guides and the EX2 and EX3 work plans
+docs/                      exercise guides, the EX2 and EX3 work plans, the EX1 submission link
 ```
 
 Every module has the groupId `patmal.workshops.student.impl` and inherits the version `1.0-SNAPSHOT` from the root. The modules refer to each other with `${project.version}`, managed in the root.

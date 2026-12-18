@@ -19,7 +19,8 @@ public final class WorkshopSystemFactory {
     }
 
     public static WorkshopSystem create() {
-        AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext(WorkshopSystemConfig.class);
+        AnnotationConfigApplicationContext context =
+                new AnnotationConfigApplicationContext(WorkshopSystemConfig.class);
         // The caller gets no Spring type and cannot close the container; it is closed (and its
         // beans' shutdown callbacks run) when the JVM exits.
         context.registerShutdownHook();

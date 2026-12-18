@@ -24,8 +24,8 @@ import patmal.workshops.api.model.Workshop;
 import patmal.workshops.student.impl.WorkshopSystemFactory;
 
 /**
- * Own tests, ported from EX1. They complement the course tester and focus on cases it does not
- * cover. They use only the public WorkshopSystem API, so they do not depend on how the
+ * Own tests: the EX1 tests ported to JUnit, plus the EX3 team rules. They complement the course
+ * tester and focus on cases it does not cover. They use only the public WorkshopSystem API, so they do not depend on how the
  * implementation is organised inside.
  */
 class WorkshopSystemImplTest {

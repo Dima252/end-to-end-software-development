@@ -26,9 +26,10 @@ import patmal.workshops.student.impl.model.StudentImpl;
 import patmal.workshops.student.impl.repository.WorkshopRepository;
 
 /**
- * Writes the three JSON exports, reading the data from the repository. The model is first copied into small records that have exactly
- * the fields of each export, and Jackson writes those records. A record never refers back to an
- * ancestor, so the output is always a tree (no student -> team -> student cycle).
+ * Writes the three JSON exports, reading the data from the repository. The model is first copied
+ * into small records that have exactly the fields of each export, and Jackson writes those
+ * records. A record never refers back to an ancestor, so the output is always a tree (no
+ * student -> team -> student cycle).
  *
  * <p>An export only reads the system, it never changes it.
  */
