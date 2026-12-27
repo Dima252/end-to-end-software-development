@@ -6,10 +6,11 @@ Course repository for "End to End Software Development". One system, a workshop 
 |---|---|---|
 | EX1 | Vanilla Java, plain IntelliJ modules | `Ex1/` (frozen, kept for history; tag `EX1-Vanilla`) |
 | EX2 | Maven multi-module, external libraries, uber jar | repo root (`pom.xml`, `core/`, `app/`) |
-| EX3 | Spring core: container, beans, DI, `@Value` settings, the bridge `WorkshopSystemFactory` | same Maven project, evolved in place (current exercise) |
-| EX4+ | Spring Boot (REST, Postman), then a database | same Maven project |
+| EX3 | Spring core: container, beans, DI, `@Value` settings, the bridge `WorkshopSystemFactory` | same Maven project, evolved in place |
+| EX4 Part I | Spring Boot server: REST, validation, error handling, Actuator, Postman, Java client | same Maven project (current exercise; stages in `docs/EX4-plan.md`) |
+| EX4 Part II | Persistence: JPA, Spring Data, PostgreSQL | same Maven project (guide not received yet) |
 
-Exercise guides live in `docs/`, with our work plan next to each (`docs/EX2-plan.md`, `docs/EX3-plan.md`). **The guide of the current exercise is the source of truth.** If anything here, in a skill, or in general "best practice" conflicts with the guide, the guide wins. Read the guide before starting work on a new exercise.
+Exercise guides live in `docs/`, with our work plan next to each (`docs/EX2-plan.md`, `docs/EX3-plan.md`, `docs/EX4-plan.md`). **The guide of the current exercise is the source of truth.** If anything here, in a skill, or in general "best practice" conflicts with the guide, the guide wins. Read the guide before starting work on a new exercise.
 
 ## Fixed names (graded, do not change)
 
@@ -18,7 +19,8 @@ Exercise guides live in `docs/`, with our work plan next to each (`docs/EX2-plan
 - Our version: `1.0-SNAPSHOT`, declared once in the root pom and inherited
 - Module artifactIds: `core`, `model-impl`, `logic-impl`, `app`
 - Uber jar name: `workshop-cli.jar` (via `finalName`), built in `package`
-- Submission is a git tag on the submitted commit, with the exact name from the guide (EX2: `EX2-Maven-Evolution`, EX3: `EX3-Spring-Evolution`)
+- Submission is a git tag on the submitted commit, with the exact name from the guide (EX2: `EX2-Maven-Evolution`, EX3: `EX3-Spring-Evolution`, EX4 Part I: `EX4-Spring-boot-Evolution`)
+- From EX4 stage 2: the executable jar is `workshop-server.jar` (replaces `workshop-cli.jar`), port 8080. New module `client` (stage 4)
 
 ## Given API (not on Maven Central)
 
@@ -34,6 +36,19 @@ The course gives interface-only jars plus a tester. They are installed into `~/.
 - Install them with `-DgeneratePom=true`: each jar embeds a pom whose parent (`workshops-aggregator:1.0-SNAPSHOT`) does not exist, and without the flag `install:install-file` uses that pom and the build fails. The generated pom has no dependencies, so anything that depends on `logic` must also declare `model`.
 - Inspect a new API version with `javap -cp <jar> <class>` before coding against it.
 - The tester (3.0) gets the system only through the bridge `patmal.workshops.student.impl.WorkshopSystemFactory`: a public final class with `public static WorkshopSystem create()`, returning a new, independent, empty system on every call (no static state). The name is fixed. It loads it with `Class.forName`; `-Dworkshop.factory.class=...` overrides the name (handy for trying out a class outside the repo). Exit code 2 = bridge not found, 1 = a check failed.
+
+## EX4 Part I rules
+
+They apply from the stage of `docs/EX4-plan.md` that introduces them. Until then the EX3 commands and versions in this file describe the build.
+
+- `docs/workshop-server-openapi.yaml` is the fixed REST contract: paths, JSON structures and status codes exactly as written there.
+- API jars 3.0 (stage 1). Tester 4.0 talks HTTP to a running server: `java -jar lib/workshop-tester-4.0.jar http://localhost:8080`. It is run from `lib/`, never declared as a Maven dependency.
+- Spring Boot 3.5.x through its BOM (`spring-boot-dependencies`); libraries the BOM manages get no version of ours. One JSON library (Jackson 2 from the BOM) and one logging implementation (Log4j 2; `spring-boot-starter-logging` excluded from every starter).
+- Exceptions: plain `IllegalArgumentException` = 400, `NotFoundException` = 404, `ConflictException` = 409, `RuleViolationException` = 422. The last three are subclasses of `IllegalArgumentException`. Checks run in the order 400, 404, 409, 422, all before any change.
+- Controllers do HTTP only: no rules and no `catch`. Errors become `ProblemDetail` in one `@RestControllerAdvice`. Model objects are never written to a response, only DTOs.
+- The server is multi-threaded: the facade's methods are `synchronized`, and a controller calls the system and maps the result inside `synchronized (system)`.
+- One `application.properties`, in `app`. The defaults stay in the `@Value` expressions.
+- Only the Actuator endpoints `health`, `info` and `metrics` are exposed.
 
 ## Maven rules (graded)
 
@@ -90,15 +105,16 @@ Five third-party skills live in `.claude/skills/` (sources in `.claude/skills/SO
 - `java-code-review`: use it before every submission tag. Ignore its advice where it contradicts the API contract:
   - `getX(id)` returns `null` for an unknown id (do not switch to `Optional`).
   - Invalid input throws `IllegalArgumentException` (not `Objects.requireNonNull`'s `NullPointerException`).
-  - The system is single-threaded; do not introduce `ConcurrentHashMap` or synchronization.
+  - Concurrency is handled by `synchronized` on the facade (EX4 rules above); do not introduce `ConcurrentHashMap`.
 - `maven-dependency-audit`: use `dependency:tree` and `dependency:analyze` freely.
   - Never run `versions:use-latest-releases` / `versions:use-latest-versions` (they rewrite poms) without asking.
   - Skip OWASP `dependency-check` unless asked: it downloads the whole NVD database.
 - `301-frameworks-spring-boot-core`: use it to review the Spring code (stage 4 and the pre-submission review). It targets Spring Boot 4; in EX3 only its Spring core parts apply (stereotypes, constructor injection, scope and lifecycle, narrow scanning, `@Primary`/`@Qualifier`, `jakarta.*`).
   - Settings are injected with `@Value` and loaded with `@PropertySource`, as the guide requires. No `@ConfigurationProperties` / `@Validated` (Spring Boot only); invalid settings are rejected in a `@PostConstruct` check.
   - Stereotypes as in the guide: `@Component` for the facade and the managers, `@Repository` for the repository. No `@Service`.
+  - EX4: Boot features the guide asks for are fine (`@SpringBootApplication`, profiles, `application-dev.properties`). Still `@Value`, `.properties` and the stereotypes above.
   - No Boot-only features in EX3: no `@SpringBootApplication`, profiles, `@Conditional*`, `application.yml`, graceful shutdown or virtual-thread settings, `@TestConfiguration`.
-  - Spring version is the guide's 6.x, not the skill's Spring 7 / Boot 4.
+  - Versions are the guide's (Spring 6.x, Boot 3.5.x), not the skill's Spring 7 / Boot 4.
   - Use it to find issues; changes still go through the stage workflow (decisions approved first), not applied directly.
 - `architecture-review`: use it once in the pre-submission review to check the guide's layering (facade → managers → repository interface; no manager depends on the in-memory implementation; no package cycles).
   - Packages are organized by layer (`logic`, `repository`, `config`) because the guide prescribes the layers. Do not reorganize by feature.
