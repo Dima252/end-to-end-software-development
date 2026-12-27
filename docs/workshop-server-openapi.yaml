@@ -1,0 +1,1211 @@
+openapi: 3.0.3
+info:
+  title: Workshop Registration Server
+  version: 3.0.0
+  description: |
+    The REST contract of the workshop registration server (EX4).
+
+    Every student's server must implement **exactly** these entry points, with these paths, JSON structures and
+    status codes. The tester and the Postman collection rely on them.
+
+    ## General rules
+    * The base path of the API is `/api`. Request and response bodies are JSON (UTF-8).
+    * **Ids.** Instructor and student ids are chosen by the caller (`^[A-Za-z0-9_-]{1,50}$`). Workshop and team ids
+      are assigned by the server, as integers. They are never reused.
+    * **Objects refer to each other by id**, never by nesting (the one exception are the three export documents).
+      So no response contains a cycle.
+    * **Lists are always returned in the page envelope** described by the `*Page` schemas, and they accept `page`,
+      `size` and `sort`.
+      * **Part II (persistence):** the server must really page and sort. `size` defaults to 20 and is at most 100,
+        a page beyond the last one is an empty `content`, and an invalid `page`, `size` or `sort` is `400`.
+      * **Part I (in memory):** paging and sorting are **optional**. A server may ignore the three parameters and
+        answer every list with all of its elements as one page: `page` 0, `size` equal to the number of elements,
+        `totalElements` the same number, and `totalPages` 1 (0 for an empty list).
+    * **Unknown ids.** An id that names something that does not exist results in `404`, wherever the id appears:
+      in the path, or inside a request body (a workshop id of a team, a student id of a team, an instructor id, a
+      preference).
+    * **Errors** are always `application/problem+json` as described by `Problem`. The status codes are:
+
+      | Status | Meaning |
+      |---|---|
+      | `400` | The request itself is wrong: malformed JSON, a missing or blank field, a value that breaks the limits of the schema, an invalid e-mail address, duplicate ids inside a list, an invalid `page`, `size` or `sort`. |
+      | `404` | An id that names something that does not exist. |
+      | `409` | The request conflicts with data that exists: an instructor or student id that is already taken, a workshop that already has an instructor, a student that is already in a team. |
+      | `422` | The request is well formed but a rule of the system forbids it: a team of less than 1 or more than 3 students, an instructor that would have more than 5 students (counted over all of the instructor's workshops), a team for a workshop that has no instructor. |
+
+    * A request that fails changes **nothing** and does not use up an id.
+    * **Actuator.** The `/actuator/...` entry points below are part of the contract too. They are listed here
+      because the operations of the server must be able to rely on them.
+  contact:
+    name: Course staff
+servers:
+  - url: http://localhost:8080
+    description: A server running on the student's machine
+
+tags:
+  - name: Instructors
+  - name: Workshops
+  - name: Students
+  - name: Teams
+  - name: Export
+  - name: Actuator
+
+paths:
+  /api/instructors:
+    post:
+      tags: [Instructors]
+      operationId: createInstructor
+      summary: Register an instructor
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InstructorCreate'
+      responses:
+        '201':
+          description: The instructor was created. The `Location` header points to the new instructor.
+          headers:
+            Location:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Instructor'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    get:
+      tags: [Instructors]
+      operationId: listInstructors
+      summary: List the instructors
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+        - name: sort
+          in: query
+          description: 'A field and an optional direction: `name`, `name,desc`. Default: `id,asc`.'
+          schema:
+            type: string
+            pattern: '^(id|name|email)(,(asc|desc))?$'
+            default: id,asc
+      responses:
+        '200':
+          description: A page of instructors.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstructorPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /api/instructors/{id}:
+    get:
+      tags: [Instructors]
+      operationId: getInstructor
+      summary: Get an instructor
+      parameters:
+        - $ref: '#/components/parameters/InstructorId'
+      responses:
+        '200':
+          description: The instructor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Instructor'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/instructors/{id}/students:
+    get:
+      tags: [Instructors]
+      operationId: listStudentsOfInstructor
+      summary: The students of an instructor
+      description: |
+        All the students that are in a team of a workshop of this instructor, over all of the instructor's
+        workshops. An instructor that has no students yields an empty page.
+      parameters:
+        - $ref: '#/components/parameters/InstructorId'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+        - $ref: '#/components/parameters/StudentSort'
+      responses:
+        '200':
+          description: A page of students.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/workshops:
+    post:
+      tags: [Workshops]
+      operationId: createWorkshop
+      summary: Create a workshop
+      description: The workshop gets the next workshop id and has no instructor yet.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkshopCreate'
+      responses:
+        '201':
+          description: The workshop was created. The `Location` header points to the new workshop.
+          headers:
+            Location:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workshop'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+    get:
+      tags: [Workshops]
+      operationId: listWorkshops
+      summary: List the workshops
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+        - name: sort
+          in: query
+          description: 'A field and an optional direction: `name`, `name,desc`. Default: `id,asc`.'
+          schema:
+            type: string
+            pattern: '^(id|name)(,(asc|desc))?$'
+            default: id,asc
+      responses:
+        '200':
+          description: A page of workshops.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkshopPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /api/workshops/{id}:
+    get:
+      tags: [Workshops]
+      operationId: getWorkshop
+      summary: Get a workshop
+      parameters:
+        - $ref: '#/components/parameters/WorkshopId'
+      responses:
+        '200':
+          description: The workshop.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workshop'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [Workshops]
+      operationId: deleteWorkshop
+      summary: Delete a workshop
+      description: |
+        Deletes the workshop, and what depends on it:
+        * the workshop disappears from the workshops of its instructor (the instructor is **not** deleted);
+        * all the teams of the workshop are deleted, and their students become **free** (the students are **not**
+          deleted);
+        * the workshop disappears from the preferences of every student.
+      parameters:
+        - $ref: '#/components/parameters/WorkshopId'
+      responses:
+        '204':
+          description: The workshop was deleted.
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/workshops/{id}/instructor:
+    put:
+      tags: [Workshops]
+      operationId: associateWorkshopWithInstructor
+      summary: Set the instructor of a workshop
+      description: |
+        Makes the instructor the teacher of the workshop. A workshop has one instructor, which cannot be
+        replaced (`409`). An instructor may teach any number of workshops.
+      parameters:
+        - $ref: '#/components/parameters/WorkshopId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InstructorAssociation'
+      responses:
+        '200':
+          description: The workshop, with its instructor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workshop'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/workshops/{id}/students:
+    get:
+      tags: [Workshops]
+      operationId: listStudentsOfWorkshop
+      summary: The students of a workshop
+      description: All the students that are in a team of this workshop.
+      parameters:
+        - $ref: '#/components/parameters/WorkshopId'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+        - $ref: '#/components/parameters/StudentSort'
+      responses:
+        '200':
+          description: A page of students.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/workshops/{id}/interested-students:
+    get:
+      tags: [Workshops]
+      operationId: listInterestedStudents
+      summary: The students that prefer a workshop
+      description: |
+        All the students that have this workshop in their preferences, whether they are in a team or not, and
+        whatever team they are in. This is the same relation as `preferredWorkshopIds` of a student, seen from the
+        workshop.
+      parameters:
+        - $ref: '#/components/parameters/WorkshopId'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+        - $ref: '#/components/parameters/StudentSort'
+      responses:
+        '200':
+          description: A page of students.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/students:
+    post:
+      tags: [Students]
+      operationId: createStudent
+      summary: Register a student
+      description: The student is free (in no team) and has no preferences.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StudentCreate'
+      responses:
+        '201':
+          description: The student was created. The `Location` header points to the new student.
+          headers:
+            Location:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Student'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    get:
+      tags: [Students]
+      operationId: listStudents
+      summary: List the students
+      parameters:
+        - name: free
+          in: query
+          description: |
+            `true`: only the free students (the ones that are in no team). `false`: only the students that are in a
+            team. Absent: all the students.
+          schema:
+            type: boolean
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+        - $ref: '#/components/parameters/StudentSort'
+      responses:
+        '200':
+          description: A page of students.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /api/students/import:
+    post:
+      tags: [Students]
+      operationId: importStudents
+      summary: Import students from a CSV file (bonus)
+      description: |
+        **Optional.** A server that does not implement it answers `501`.
+
+        The file is a UTF-8 CSV with the header line `id,name,email` and one student per line, as described by
+        `importStudentDataFromFile` of the Java API. The lines are processed in order, as if each had been sent to
+        `POST /api/students`. The import stops at the first line that is rejected: the response is the error that
+        creating that student would have given, and the students of the preceding lines stay registered. A wrong
+        header, or a line with the wrong number of values, is `400`.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: The students that were registered, in file order.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Student'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '501':
+          description: The server does not implement the import.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+
+  /api/students/{id}:
+    get:
+      tags: [Students]
+      operationId: getStudent
+      summary: Get a student
+      parameters:
+        - $ref: '#/components/parameters/StudentId'
+      responses:
+        '200':
+          description: The student.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Student'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/students/{id}/preferences:
+    put:
+      tags: [Students]
+      operationId: replaceStudentPreferences
+      summary: Replace the workshop preferences of a student
+      description: |
+        Replaces the whole list of the workshops the student would like to join. The list is a **set**: its order
+        has no meaning, and the same id twice is `400`. An empty list removes all the preferences.
+
+        Preferences may be changed at any time, also when the student is already in a team. They are not enforced:
+        a student may be in a team of a workshop that is not among the preferences.
+
+        The request is rejected as a whole (and the preferences stay as they were) if one of the workshop ids does
+        not exist (`404`).
+      parameters:
+        - $ref: '#/components/parameters/StudentId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PreferencesUpdate'
+      responses:
+        '200':
+          description: The student, with the new preferences.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Student'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/teams:
+    post:
+      tags: [Teams]
+      operationId: createTeam
+      summary: Create a team
+      description: |
+        Creates a team in a workshop, gets the next team id, and puts the listed students in it.
+
+        Everything is checked before anything is changed. Besides the errors of the schema (`400`) and of unknown
+        ids (`404`), the request is rejected when:
+        * a student is already in a team: `409`;
+        * the team has less than 1 or more than 3 students: `422`;
+        * the workshop has no instructor yet: `422`;
+        * the instructor of the workshop would have more than 5 students (counted over all of the instructor's
+          workshops): `422`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TeamCreate'
+      responses:
+        '201':
+          description: The team was created. The `Location` header points to the new team.
+          headers:
+            Location:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Team'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/RuleViolation'
+    get:
+      tags: [Teams]
+      operationId: listTeams
+      summary: List the teams
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+        - name: sort
+          in: query
+          description: 'A field and an optional direction: `name`, `name,desc`. Default: `id,asc`.'
+          schema:
+            type: string
+            pattern: '^(id|name)(,(asc|desc))?$'
+            default: id,asc
+      responses:
+        '200':
+          description: A page of teams.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeamPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /api/teams/{id}:
+    get:
+      tags: [Teams]
+      operationId: getTeam
+      summary: Get a team
+      parameters:
+        - $ref: '#/components/parameters/TeamId'
+      responses:
+        '200':
+          description: The team.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Team'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [Teams]
+      operationId: deleteTeam
+      summary: Delete a team
+      description: |
+        Deletes the team. Its students become **free** (they are **not** deleted). The workshop and its
+        instructor stay, and the number of students of the instructor goes down accordingly. The id of the team
+        is not used again.
+      parameters:
+        - $ref: '#/components/parameters/TeamId'
+      responses:
+        '204':
+          description: The team was deleted.
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/export/instructors:
+    get:
+      tags: [Export]
+      operationId: exportInstructors
+      summary: The data seen from the instructors
+      description: |
+        The document of `exportInstructorsDataToJson` of the Java API: every instructor, with its workshops, in each
+        workshop its teams, and in each team the details of its students. In creation order.
+      responses:
+        '200':
+          description: The document.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ExportInstructor'
+
+  /api/export/students:
+    get:
+      tags: [Export]
+      operationId: exportStudents
+      summary: The data seen from the students
+      description: |
+        The document of `exportStudentsDataToJson` of the Java API: every student with its team (with the ids of
+        the team's students), the workshop of the team and the instructor of the workshop. In creation order.
+      responses:
+        '200':
+          description: The document.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ExportStudent'
+
+  /api/export/teams:
+    get:
+      tags: [Export]
+      operationId: exportTeams
+      summary: The data seen from the teams
+      description: |
+        The document of `exportTeamsDataToJson` of the Java API: every team with the details of its students, its
+        workshop and the instructor of the workshop. In creation order.
+      responses:
+        '200':
+          description: The document.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ExportTeam'
+
+  /actuator/health:
+    get:
+      tags: [Actuator]
+      operationId: health
+      summary: Is the server alive?
+      description: |
+        Required: the status is `UP` while the server works.
+
+        **Part II (persistence):** the answer must also show the state of the database, so that an operator can see
+        that the server lost its database: a component `db` with its own `status`, which is `UP` while the database
+        is reachable. When the database is not reachable the overall `status` is `DOWN`, with HTTP status `503`.
+      responses:
+        '200':
+          description: The server is up.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        '503':
+          description: The server is down, or a component it depends on (the database) is down.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+
+  /actuator/info:
+    get:
+      tags: [Actuator]
+      operationId: info
+      summary: What is this server?
+      description: |
+        Required: the application describes itself. The document has an object `app`, with the `name`
+        `workshop-server` and a `version` (any non-empty text; taken from the configuration, not hard coded in a
+        controller).
+      responses:
+        '200':
+          description: The information.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Info'
+
+  /actuator/metrics/http.server.requests:
+    get:
+      tags: [Actuator]
+      operationId: httpRequestsMetric
+      summary: How many HTTP requests did the server handle?
+      description: |
+        Required: the standard metric of the server's HTTP requests. Its `COUNT` measurement grows with every
+        request that the server handles.
+      responses:
+        '200':
+          description: The metric.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Metric'
+
+components:
+  parameters:
+    Page:
+      name: page
+      in: query
+      description: The number of the page, starting from 0.
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+    Size:
+      name: size
+      in: query
+      description: The number of elements in a page.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    StudentSort:
+      name: sort
+      in: query
+      description: 'A field and an optional direction: `name`, `name,desc`. Default: `id,asc`.'
+      schema:
+        type: string
+        pattern: '^(id|name|email)(,(asc|desc))?$'
+        default: id,asc
+    InstructorId:
+      name: id
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/PersonId'
+    StudentId:
+      name: id
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/PersonId'
+    WorkshopId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int32
+    TeamId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int32
+
+  responses:
+    BadRequest:
+      description: The request is wrong (see the general rules).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: An id that names something that does not exist.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Conflict:
+      description: The request conflicts with data that exists.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    RuleViolation:
+      description: A rule of the system forbids the request.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+
+  schemas:
+    PersonId:
+      type: string
+      minLength: 1
+      maxLength: 50
+      pattern: '^[A-Za-z0-9_-]+$'
+      example: s1
+
+    # ---- requests -------------------------------------------------------------------------------------------
+
+    InstructorCreate:
+      type: object
+      required: [id, name, email]
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/PersonId'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          pattern: '.*\S.*'
+        email:
+          type: string
+          format: email
+          maxLength: 254
+    StudentCreate:
+      type: object
+      required: [id, name, email]
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/PersonId'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          pattern: '.*\S.*'
+        email:
+          type: string
+          format: email
+          maxLength: 254
+    WorkshopCreate:
+      type: object
+      required: [name]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          pattern: '.*\S.*'
+        description:
+          type: string
+          maxLength: 500
+    TeamCreate:
+      type: object
+      required: [name, workshopId, studentIds]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          pattern: '.*\S.*'
+        workshopId:
+          type: integer
+          format: int32
+        studentIds:
+          description: |
+            The ids of the students of the team. At least 1 and at most 3 (`422` otherwise), and no id twice
+            (`400`).
+          type: array
+          items:
+            $ref: '#/components/schemas/PersonId'
+    InstructorAssociation:
+      type: object
+      required: [instructorId]
+      additionalProperties: false
+      properties:
+        instructorId:
+          $ref: '#/components/schemas/PersonId'
+    PreferencesUpdate:
+      type: object
+      required: [workshopIds]
+      additionalProperties: false
+      properties:
+        workshopIds:
+          description: 'The workshops the student would like to join. A set: no id twice (`400`).'
+          type: array
+          items:
+            type: integer
+            format: int32
+
+    # ---- model objects ---------------------------------------------------------------------------------------
+
+    Instructor:
+      type: object
+      required: [id, name, email, workshopIds]
+      properties:
+        id:
+          $ref: '#/components/schemas/PersonId'
+        name:
+          type: string
+        email:
+          type: string
+        workshopIds:
+          description: The workshops this instructor teaches (may be empty), in the order they were associated.
+          type: array
+          items:
+            type: integer
+            format: int32
+      example:
+        id: i1
+        name: Dana Levi
+        email: dana.levi@univ.edu
+        workshopIds: [1, 2]
+    Workshop:
+      type: object
+      required: [id, name, description, instructorId]
+      properties:
+        id:
+          type: integer
+          format: int32
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        instructorId:
+          description: The instructor of the workshop, or `null` while it has none.
+          type: string
+          nullable: true
+      example:
+        id: 1
+        name: Java Workshop
+        description: Object oriented programming with Java
+        instructorId: i1
+    Student:
+      type: object
+      required: [id, name, email, teamId, teamName, instructorId, teamMateIds, preferredWorkshopIds]
+      properties:
+        id:
+          $ref: '#/components/schemas/PersonId'
+        name:
+          type: string
+        email:
+          type: string
+        teamId:
+          description: The team of the student, or `null` for a free student.
+          type: integer
+          format: int32
+          nullable: true
+        teamName:
+          type: string
+          nullable: true
+        instructorId:
+          description: |
+            The instructor of the workshop of the student's team, or `null` for a free student.
+          type: string
+          nullable: true
+        teamMateIds:
+          description: The other students of the team (the student itself is not included). Empty for a free student.
+          type: array
+          items:
+            $ref: '#/components/schemas/PersonId'
+        preferredWorkshopIds:
+          description: |
+            The workshops the student would like to join (a set, in no particular order; may be empty). They are
+            not enforced: the student may be in a team of a workshop that is not among them.
+          type: array
+          items:
+            type: integer
+            format: int32
+      example:
+        id: s1
+        name: Alice Cohen
+        email: alice@students.edu
+        teamId: 1
+        teamName: Alpha
+        instructorId: i1
+        teamMateIds: [s2]
+        preferredWorkshopIds: [1, 3]
+    Team:
+      type: object
+      required: [id, name, workshopId, studentIds]
+      properties:
+        id:
+          type: integer
+          format: int32
+        name:
+          type: string
+        workshopId:
+          type: integer
+          format: int32
+        studentIds:
+          type: array
+          items:
+            $ref: '#/components/schemas/PersonId'
+      example:
+        id: 1
+        name: Alpha
+        workshopId: 1
+        studentIds: [s1, s2]
+
+    # ---- pages -----------------------------------------------------------------------------------------------
+
+    InstructorPage:
+      allOf:
+        - $ref: '#/components/schemas/PageInfo'
+        - type: object
+          required: [content]
+          properties:
+            content:
+              type: array
+              items:
+                $ref: '#/components/schemas/Instructor'
+    WorkshopPage:
+      allOf:
+        - $ref: '#/components/schemas/PageInfo'
+        - type: object
+          required: [content]
+          properties:
+            content:
+              type: array
+              items:
+                $ref: '#/components/schemas/Workshop'
+    StudentPage:
+      allOf:
+        - $ref: '#/components/schemas/PageInfo'
+        - type: object
+          required: [content]
+          properties:
+            content:
+              type: array
+              items:
+                $ref: '#/components/schemas/Student'
+    TeamPage:
+      allOf:
+        - $ref: '#/components/schemas/PageInfo'
+        - type: object
+          required: [content]
+          properties:
+            content:
+              type: array
+              items:
+                $ref: '#/components/schemas/Team'
+    PageInfo:
+      type: object
+      required: [page, size, totalElements, totalPages]
+      properties:
+        page:
+          type: integer
+          description: The number of this page, starting from 0.
+        size:
+          type: integer
+          description: The size that was asked for.
+        totalElements:
+          type: integer
+          format: int64
+          description: The number of elements in all the pages.
+        totalPages:
+          type: integer
+          description: The number of pages (0 when there is nothing to list).
+
+    # ---- the export documents ---------------------------------------------------------------------------------
+
+    PersonDetails:
+      type: object
+      required: [id, name, email]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+    ExportInstructor:
+      type: object
+      required: [id, name, email, workshops]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+        workshops:
+          type: array
+          items:
+            type: object
+            required: [id, name, description, teams]
+            additionalProperties: false
+            properties:
+              id:
+                type: integer
+                format: int32
+              name:
+                type: string
+              description:
+                type: string
+                nullable: true
+              teams:
+                type: array
+                items:
+                  type: object
+                  required: [id, name, students]
+                  additionalProperties: false
+                  properties:
+                    id:
+                      type: integer
+                      format: int32
+                    name:
+                      type: string
+                    students:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/PersonDetails'
+    ExportWorkshop:
+      type: object
+      required: [id, name, description, instructor]
+      additionalProperties: false
+      properties:
+        id:
+          type: integer
+          format: int32
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        instructor:
+          allOf:
+            - $ref: '#/components/schemas/PersonDetails'
+          nullable: true
+    ExportStudent:
+      type: object
+      required: [id, name, email, team]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+        team:
+          description: The team of the student, or `null` for a free student.
+          type: object
+          nullable: true
+          required: [id, name, studentIds, workshop]
+          additionalProperties: false
+          properties:
+            id:
+              type: integer
+              format: int32
+            name:
+              type: string
+            studentIds:
+              description: The ids of all the students of the team, including the student itself.
+              type: array
+              items:
+                type: string
+            workshop:
+              $ref: '#/components/schemas/ExportWorkshop'
+    ExportTeam:
+      type: object
+      required: [id, name, students, workshop]
+      additionalProperties: false
+      properties:
+        id:
+          type: integer
+          format: int32
+        name:
+          type: string
+        students:
+          type: array
+          items:
+            $ref: '#/components/schemas/PersonDetails'
+        workshop:
+          $ref: '#/components/schemas/ExportWorkshop'
+
+    # ---- errors and actuator ----------------------------------------------------------------------------------
+
+    Problem:
+      description: An error, in the form of RFC 7807 (`ProblemDetail` of Spring).
+      type: object
+      required: [title, status, detail]
+      properties:
+        type:
+          type: string
+          description: A URI that identifies the kind of the error (`about:blank` is fine).
+        title:
+          type: string
+          description: A short, general title, for example `Not Found`.
+        status:
+          type: integer
+          description: The HTTP status code, the same as the one of the response.
+        detail:
+          type: string
+          description: What went wrong, in words that help the caller.
+        instance:
+          type: string
+          description: The path of the request.
+        errors:
+          description: 'Optional. For `400` caused by validation: one entry for every field that is wrong.'
+          type: array
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+      example:
+        type: about:blank
+        title: Unprocessable Entity
+        status: 422
+        detail: A team can have at most 3 students but has 4
+        instance: /api/teams
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [UP, DOWN, OUT_OF_SERVICE, UNKNOWN]
+        components:
+          type: object
+          description: In Part II it contains `db`, with its own `status`.
+          additionalProperties:
+            type: object
+            properties:
+              status:
+                type: string
+    Info:
+      type: object
+      required: [app]
+      properties:
+        app:
+          type: object
+          required: [name, version]
+          properties:
+            name:
+              type: string
+              enum: [workshop-server]
+            version:
+              type: string
+              minLength: 1
+    Metric:
+      type: object
+      required: [name, measurements]
+      properties:
+        name:
+          type: string
+        measurements:
+          type: array
+          items:
+            type: object
+            required: [statistic, value]
+            properties:
+              statistic:
+                type: string
+                description: '`COUNT` is the number of requests.'
+              value:
+                type: number

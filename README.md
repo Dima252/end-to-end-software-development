@@ -108,10 +108,12 @@ core/pom.xml               aggregator and parent of model-impl and logic-impl
 app/                       patmal.workshops.student.impl.app.Main
                            src/main/resources: log4j2.xml, students.csv
                            builds workshop-cli.jar and runs the tester in verify
-lib/                       given API jars and tester (installed into ~/.m2, see above)
+lib/                       given API jars and testers (installed into ~/.m2, see above);
+                           model/logic 3.0 and tester 4.0 are for EX4 and not used by the build yet
 .mvn/wrapper/, mvnw, mvnw.cmd   Maven Wrapper
 Ex1/                       EX1, kept unchanged (see below)
-docs/                      exercise guides, the EX2 and EX3 work plans, the EX1 submission link
+docs/                      exercise guides, the EX2 and EX3 work plans, the EX1 submission link,
+                           the EX4 REST contract (workshop-server-openapi.yaml)
 ```
 
 Every module has the groupId `patmal.workshops.student.impl` and inherits the version `1.0-SNAPSHOT` from the root. The modules refer to each other with `${project.version}`, managed in the root.
