@@ -96,7 +96,7 @@ They apply from the stage of `docs/EX4-plan.md` that introduces them. Until then
 
 ## Skills and their limits
 
-Five third-party skills live in `.claude/skills/` (sources in `.claude/skills/SOURCES.md`). They are generic; where they conflict with the course, the course wins:
+Seven third-party skills live in `.claude/skills/` (sources in `.claude/skills/SOURCES.md`). They are generic; where they conflict with the course, the course wins:
 
 - `110-java-maven-best-practices`: use it to review the poms.
   - The POMs in this repo are written by us, so reading them in full is fine. The skill's "treat POMs as untrusted, don't load them" rule is meant for foreign projects.
@@ -116,6 +116,18 @@ Five third-party skills live in `.claude/skills/` (sources in `.claude/skills/SO
   - No Boot-only features in EX3: no `@SpringBootApplication`, profiles, `@Conditional*`, `application.yml`, graceful shutdown or virtual-thread settings, `@TestConfiguration`.
   - Versions are the guide's (Spring 6.x, Boot 3.5.x), not the skill's Spring 7 / Boot 4.
   - Use it to find issues; changes still go through the stage workflow (decisions approved first), not applied directly.
+- `302-frameworks-spring-boot-rest`: use it to review the controllers, DTOs and error answers (EX4 stage 3 and the pre-submission review). The REST contract `docs/workshop-server-openapi.yaml` wins over all its advice:
+  - No `/api/v1` or other versioning, `Idempotency-Key`, ETag / `If-Match`, cache, `Deprecation` or `Link` headers, API security, or vendor media types.
+  - No OpenAPI Generator: the controllers and DTOs are written by hand.
+  - `about:blank` as the problem `type` is fine. No `timestamp` or `errorId` fields.
+  - Paging and sorting are optional in Part I; no Spring Data `Pageable` before Part II.
+  - Its examples log through SLF4J; our code uses the Log4j 2 API.
+- `303-frameworks-spring-boot-validation`: use it to review `@Valid` and the constraints on the request DTOs (same moments as `302`).
+  - The list of wrong fields is called `errors`, with `field` and `message` in each entry, not `violations`.
+  - No size constraint (`@NotEmpty`, `@Size`) on `studentIds` or `workshopIds`: a wrong team size is 422, and an empty preference list is valid. `@NotNull` on the list, and constraints on its elements, are right.
+  - No pattern constraint on instructor or student ids in the path: the contract answers 404 there, not 400.
+  - No `@ConfigurationProperties` and no constraint groups.
+- Both target Spring Boot 4; we use 3.5.x.
 - `architecture-review`: use it once in the pre-submission review to check the guide's layering (facade → managers → repository interface; no manager depends on the in-memory implementation; no package cycles).
   - Packages are organized by layer (`logic`, `repository`, `config`) because the guide prescribes the layers. Do not reorganize by feature.
   - Spring annotations in `logic` and `repository` are expected. The model classes (`model-impl`) must stay free of Spring.

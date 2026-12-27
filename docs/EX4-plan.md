@@ -100,7 +100,7 @@ The submission tag `EX4-Spring-boot-Evolution` is placed only when we decide to 
 | 0 | This plan; CLAUDE.md gets the EX4 rules (fixed names, Boot, `synchronized` now allowed, which parts of the `301` skill apply) | 3.0 | done |
 | 1 | API 3.0 and the logic: exception types, order of checks, preferences, deletes, no replacing of an instructor, person limits, `synchronized` facade. README install commands. 2.0 API jars removed from `lib/`. | 3.0: ALL OK | |
 | 2 | Spring Boot: BOM, starters, Log4j 2 through Boot, Jackson 2, `WorkshopServer`, `workshop-server.jar`, `application.properties`, `dev` profile, Actuator. `Main`, `students.csv`, the assembly plugin and tester 3.0 removed. `dependency:tree` shows one logging implementation and one Jackson. | none (own test for Actuator) | |
-| 3 | REST: DTOs, mapper, controllers, validation, error handling, exports; the import answers 501. Tester 4.0 in the build, and by hand against the packaged jar. | 4.0: ALL OK (14, 15 skipped) | |
+| 3 | REST: DTOs, mapper, controllers, validation, error handling, exports; the import answers 501. Tester 4.0 in the build, and by hand against the packaged jar. Reviewed with the skills `302` and `303`. | 4.0: ALL OK (14, 15 skipped) | |
 | 4 | `client` module and Postman collection | 4.0: ALL OK | |
 | 5 | Bonuses, one commit each: 8.3 CSV import, 8.1 scheduled report, 8.2 springdoc 2.9.1 with two differences in the README | 4.0: ALL OK (only 14 skipped) | |
 | 6 | Cleanup: README EX4 section (EX3 shortened to a paragraph), CLAUDE.md, `.gitignore`, stale comments | 4.0: ALL OK | |
@@ -127,7 +127,7 @@ On the final state of `main`. Every problem found is fixed in its own commit and
 7. **Actuator.** The three entry points answer; `/actuator`, `/actuator/env` and `/actuator/beans` are 404.
 8. **Bridge.** `WorkshopSystemFactory.create()` still returns independent, empty systems.
 9. **Build rules.** No version in a child pom, one logging implementation, one Jackson, no test libraries in the jar.
-10. **Code review.** `java-code-review`, `301-frameworks-spring-boot-core` and `architecture-review`, with the overrides in CLAUDE.md.
+10. **Code review.** `java-code-review`, `301-frameworks-spring-boot-core`, `302-frameworks-spring-boot-rest`, `303-frameworks-spring-boot-validation` and `architecture-review`, with the overrides in CLAUDE.md.
 11. **Guide checklist.** Section by section, with the evidence for every requirement.
 
 ## Submission
