@@ -1,7 +1,6 @@
 package patmal.workshops.student.impl.logic;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -18,6 +17,9 @@ import patmal.workshops.api.model.Instructor;
 import patmal.workshops.api.model.Student;
 import patmal.workshops.api.model.Team;
 import patmal.workshops.api.model.Workshop;
+import patmal.workshops.student.impl.exception.ConflictException;
+import patmal.workshops.student.impl.exception.NotFoundException;
+import patmal.workshops.student.impl.exception.RuleViolationException;
 import patmal.workshops.student.impl.model.StudentImpl;
 import patmal.workshops.student.impl.model.TeamImpl;
 import patmal.workshops.student.impl.model.WorkshopImpl;
@@ -75,44 +77,34 @@ class TeamManager {
                 minTeamSize, maxTeamSize, maxStudentsPerInstructor);
     }
 
+    /**
+     * The whole request is checked before anything changes, in this order: wrong input, unknown ids,
+     * conflicts with existing data, and last the rules. So a request with several problems is always
+     * rejected with the same kind of failure.
+     */
     Team create(String name, Workshop workshop, List<String> members) {
         try {
-            WorkshopImpl knownWorkshop = workshops.resolve(workshop);
-            Instructor instructor = knownWorkshop.getInstructor();
-            if (instructor == null) {
-                throw new IllegalArgumentException(
-                        "Workshop " + knownWorkshop.getId() + " has no instructor, so no team can register to it");
-            }
-            Validation.requireNonNull(members, "Team members");
-            if (members.size() < minTeamSize || members.size() > maxTeamSize) {
-                throw new IllegalArgumentException("A team must have between " + minTeamSize + " and "
-                        + maxTeamSize + " students, got " + members.size());
-            }
+            Validation.requireNonNull(workshop, "Workshop");
+            Validation.requireDistinct(members, "Team members");
 
-            // Validate all members before changing anything.
+            WorkshopImpl knownWorkshop = workshops.resolve(workshop);
             List<StudentImpl> teamStudents = new ArrayList<>();
-            Set<String> seen = new HashSet<>();
             for (String studentId : members) {
-                if (!seen.add(studentId)) {
-                    throw new IllegalArgumentException("Student '" + studentId + "' is listed more than once");
-                }
                 StudentImpl student = repository.findStudent(studentId);
                 if (student == null) {
-                    throw new IllegalArgumentException("Student '" + studentId + "' does not exist");
-                }
-                if (!student.isFree()) {
-                    throw new IllegalArgumentException(
-                            "Student '" + studentId + "' is already in team '" + student.getTeamName() + "'");
+                    throw new NotFoundException("Student '" + studentId + "' does not exist");
                 }
                 teamStudents.add(student);
             }
 
-            // The new members are free, so none of them is counted among the instructor's students yet.
-            int instructorStudents = getStudentsOfInstructor(instructor.getId()).size() + teamStudents.size();
-            if (instructorStudents > maxStudentsPerInstructor) {
-                throw new IllegalArgumentException("Instructor '" + instructor.getId() + "' would have "
-                        + instructorStudents + " students, the maximum is " + maxStudentsPerInstructor);
+            for (StudentImpl student : teamStudents) {
+                if (!student.isFree()) {
+                    throw new ConflictException("Student '" + student.getId() + "' is already in team '"
+                            + student.getTeamName() + "'");
+                }
             }
+
+            checkRules(knownWorkshop, teamStudents.size());
 
             // Everything is valid - only now take an id and apply the change.
             TeamImpl team = new TeamImpl(repository.nextTeamId(), name, knownWorkshop);
@@ -126,6 +118,24 @@ class TeamManager {
         } catch (IllegalArgumentException e) {
             LOG.warn("Rejected createTeam: {}", e.getMessage());
             throw e;
+        }
+    }
+
+    private void checkRules(WorkshopImpl workshop, int newStudents) {
+        if (newStudents < minTeamSize || newStudents > maxTeamSize) {
+            throw new RuleViolationException("A team must have between " + minTeamSize + " and "
+                    + maxTeamSize + " students, got " + newStudents);
+        }
+        Instructor instructor = workshop.getInstructor();
+        if (instructor == null) {
+            throw new RuleViolationException(
+                    "Workshop " + workshop.getId() + " has no instructor, so no team can register to it");
+        }
+        // The new members are free, so none of them is counted among the instructor's students yet.
+        int instructorStudents = getStudentsOfInstructor(instructor.getId()).size() + newStudents;
+        if (instructorStudents > maxStudentsPerInstructor) {
+            throw new RuleViolationException("Instructor '" + instructor.getId() + "' would have "
+                    + instructorStudents + " students, the maximum is " + maxStudentsPerInstructor);
         }
     }
 

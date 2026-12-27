@@ -14,18 +14,23 @@ import patmal.workshops.api.model.Workshop;
 
 /**
  * The facade of the system: it holds no rules and no data, and passes every call to one of the
- * managers (instructors, workshops, students, teams, export, import). The managers hold the
+ * managers (instructors, workshops, students, teams, delete, export, import). The managers hold the
  * rules, and the repository is the only place where data is stored.
  *
  * <p>Every create operation validates its whole request before changing anything, so a rejected
  * operation leaves the system, including the id counters, exactly as it was.
  *
- * <p>Invalid operations throw {@link IllegalArgumentException}.
+ * <p>Invalid operations throw {@link IllegalArgumentException}, or the subclass that tells which kind
+ * of failure it is (see the {@code exception} package).
  *
  * <p>Unknown keys: lookups with an id that does not exist do NOT throw. {@code getX(id)} returns
  * {@code null} and {@code getStudentsOfX(id)} returns an empty list.
  *
  * <p>All returned lists are new copies, never {@code null}, and never contain duplicates.
+ *
+ * <p>Every operation is {@code synchronized}, so the operations of one system run one at a time. The
+ * returned objects are live, not copies: a caller that shares the system with other threads must
+ * also read them while holding the lock of the system ({@code synchronized (system)}).
  */
 @Component
 public class WorkshopSystemImpl implements WorkshopSystem {
@@ -34,6 +39,7 @@ public class WorkshopSystemImpl implements WorkshopSystem {
     private final WorkshopManager workshops;
     private final StudentManager students;
     private final TeamManager teams;
+    private final DeleteManager deletes;
     private final ExportManager exports;
     private final ImportManager imports;
 
@@ -43,11 +49,13 @@ public class WorkshopSystemImpl implements WorkshopSystem {
      */
     @Autowired
     WorkshopSystemImpl(InstructorManager instructors, WorkshopManager workshops, StudentManager students,
-                       TeamManager teams, ExportManager exports, ImportManager imports) {
+                       TeamManager teams, DeleteManager deletes, ExportManager exports,
+                       ImportManager imports) {
         this.instructors = instructors;
         this.workshops = workshops;
         this.students = students;
         this.teams = teams;
+        this.deletes = deletes;
         this.exports = exports;
         this.imports = imports;
     }
@@ -55,108 +63,130 @@ public class WorkshopSystemImpl implements WorkshopSystem {
     // ---------------------------------------------------------------- creating things
 
     @Override
-    public Instructor createInstructor(String id, String name, String email) {
+    public synchronized Instructor createInstructor(String id, String name, String email) {
         return instructors.create(id, name, email);
     }
 
     @Override
-    public Student createStudent(String id, String name, String email) {
+    public synchronized Student createStudent(String id, String name, String email) {
         return students.create(id, name, email);
     }
 
     @Override
-    public Workshop createWorkshop(String name, String description) {
+    public synchronized Workshop createWorkshop(String name, String description) {
         return workshops.create(name, description);
     }
 
     @Override
-    public void associateWorkshopWithInstructor(Instructor instructor, Workshop workshop) {
+    public synchronized void associateWorkshopWithInstructor(Instructor instructor, Workshop workshop) {
         workshops.associate(instructor, workshop);
     }
 
     @Override
-    public Team createTeam(String name, Workshop workshop, List<String> members) {
+    public synchronized Team createTeam(String name, Workshop workshop, List<String> members) {
         return teams.create(name, workshop, members);
+    }
+
+    @Override
+    public synchronized Student updateStudentPreferences(String studentId, List<Integer> workshopIds) {
+        return students.updatePreferences(studentId, workshopIds);
+    }
+
+    // ---------------------------------------------------------------- deleting
+
+    @Override
+    public synchronized void deleteWorkshop(Integer id) {
+        deletes.deleteWorkshop(id);
+    }
+
+    @Override
+    public synchronized void deleteTeam(Integer id) {
+        deletes.deleteTeam(id);
     }
 
     // ---------------------------------------------------------------- querying
 
     @Override
-    public List<Instructor> getInstructors() {
+    public synchronized List<Instructor> getInstructors() {
         return instructors.getAll();
     }
 
     @Override
-    public Instructor getInstructor(String id) {
+    public synchronized Instructor getInstructor(String id) {
         return instructors.get(id);
     }
 
     @Override
-    public List<Student> getStudents() {
+    public synchronized List<Student> getStudents() {
         return students.getAll();
     }
 
     @Override
-    public Student getStudent(String id) {
+    public synchronized Student getStudent(String id) {
         return students.get(id);
     }
 
     @Override
-    public List<Workshop> getWorkshops() {
+    public synchronized List<Workshop> getWorkshops() {
         return workshops.getAll();
     }
 
     @Override
-    public Workshop getWorkshop(Integer id) {
+    public synchronized Workshop getWorkshop(Integer id) {
         return workshops.get(id);
     }
 
     @Override
-    public List<Team> getTeams() {
+    public synchronized List<Team> getTeams() {
         return teams.getAll();
     }
 
     @Override
-    public Team getTeam(Integer id) {
+    public synchronized Team getTeam(Integer id) {
         return teams.get(id);
     }
 
     @Override
-    public List<Student> getFreeStudents() {
+    public synchronized List<Student> getFreeStudents() {
         return students.getFree();
     }
 
     @Override
-    public List<Student> getStudentsOfInstructor(String instructorId) {
+    public synchronized List<Student> getStudentsOfInstructor(String instructorId) {
         return teams.getStudentsOfInstructor(instructorId);
     }
 
     @Override
-    public List<Student> getStudentsOfWorkshop(Integer workshopId) {
+    public synchronized List<Student> getStudentsOfWorkshop(Integer workshopId) {
         return teams.getStudentsOfWorkshop(workshopId);
+    }
+
+    @Override
+    public synchronized List<Student> getStudentsInterestedInWorkshop(Integer workshopId) {
+        return students.getInterestedIn(workshopId);
     }
 
     // ---------------------------------------------------------------- export
 
     @Override
-    public void exportInstructorsDataToJson(File targetFileName) {
+    public synchronized void exportInstructorsDataToJson(File targetFileName) {
         exports.exportInstructors(targetFileName);
     }
 
     @Override
-    public void exportStudentsDataToJson(File targetFileName) {
+    public synchronized void exportStudentsDataToJson(File targetFileName) {
         exports.exportStudents(targetFileName);
     }
 
     @Override
-    public void exportTeamsDataToJson(File targetFileName) {
+    public synchronized void exportTeamsDataToJson(File targetFileName) {
         exports.exportTeams(targetFileName);
     }
 
     // ---------------------------------------------------------------- import
 
     @Override
-    public List<Student> importStudentDataFromFile(File source) {
+    public synchronized List<Student> importStudentDataFromFile(File source) {
         return imports.importStudents(source);
     }
 }

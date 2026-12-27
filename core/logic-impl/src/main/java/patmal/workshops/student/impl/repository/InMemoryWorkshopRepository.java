@@ -92,6 +92,11 @@ class InMemoryWorkshopRepository implements WorkshopRepository {
         return new ArrayList<>(workshops.values());
     }
 
+    @Override
+    public void deleteWorkshop(Integer id) {
+        workshops.remove(id);
+    }
+
     // ---------------------------------------------------------------- teams
 
     @Override
@@ -112,6 +117,11 @@ class InMemoryWorkshopRepository implements WorkshopRepository {
     @Override
     public List<TeamImpl> findAllTeams() {
         return new ArrayList<>(teams.values());
+    }
+
+    @Override
+    public void deleteTeam(Integer id) {
+        teams.remove(id);
     }
 
     // ---------------------------------------------------------------- lifecycle

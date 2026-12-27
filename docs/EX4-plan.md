@@ -60,7 +60,7 @@ The submission tag `EX4-Spring-boot-Evolution` is placed only when we decide to 
 | team size, instructor limit, workshop without an instructor | `RuleViolationException` | 422 |
 
 - **`createTeam` checks in the order 400 → 404 → 409 → 422**, all before any change. Today it checks the rules first, so a team with too many students and an unknown id would answer 422 instead of 404.
-- **Behaviour change:** a workshop's instructor can no longer be replaced (409), also not by the same instructor. Two EX3 tests (`reassociateWorkshop`, `associateTwice`) expect the opposite and are rewritten. This also closes the EX3 gap where moving a workshop could take an instructor over the limit.
+- **Behaviour change:** a workshop's instructor can no longer be replaced (409), also not by the same instructor. Three EX3 tests (`reassociateWorkshop`, `associateTwice`, `instructorDerivedLive`) expect the opposite and are replaced by one. This also closes the EX3 gap where moving a workshop could take an instructor over the limit.
 - **Preferences** are stored once, in the student. `getStudentsInterestedInWorkshop` is computed from them, so the two sides can never disagree.
 - **Lookups** keep their contract (`null` or an empty list for an unknown id). The controller turns `null` into 404, and checks that the instructor or workshop exists before it lists the students.
 - **The limits for persons** (id pattern, name not blank and at most 100, e-mail at most 254) are checked in the managers as well as on the DTOs. CSV lines never pass through a DTO, and the contract says each line is treated as if sent to `POST /api/students`.
@@ -98,7 +98,7 @@ The submission tag `EX4-Spring-boot-Evolution` is placed only when we decide to 
 | # | Stage | Tester in the build | Status |
 |---|---|---|---|
 | 0 | This plan; CLAUDE.md gets the EX4 rules (fixed names, Boot, `synchronized` now allowed, which parts of the `301` skill apply) | 3.0 | done |
-| 1 | API 3.0 and the logic: exception types, order of checks, preferences, deletes, no replacing of an instructor, person limits, `synchronized` facade. README install commands. 2.0 API jars removed from `lib/`. | 3.0: ALL OK | |
+| 1 | API 3.0 and the logic: exception types, order of checks, preferences, deletes, no replacing of an instructor, person limits, `synchronized` facade. README install commands. 2.0 API jars removed from `lib/`. | 3.0: ALL OK | done (80 JUnit tests; tester 3.0 runs unchanged with API 3.0, flows 1–19 OK) |
 | 2 | Spring Boot: BOM, starters, Log4j 2 through Boot, Jackson 2, `WorkshopServer`, `workshop-server.jar`, `application.properties`, `dev` profile, Actuator. `Main`, `students.csv`, the assembly plugin and tester 3.0 removed. `dependency:tree` shows one logging implementation and one Jackson. | none (own test for Actuator) | |
 | 3 | REST: DTOs, mapper, controllers, validation, error handling, exports; the import answers 501. Tester 4.0 in the build, and by hand against the packaged jar. Reviewed with the skills `302` and `303`. | 4.0: ALL OK (14, 15 skipped) | |
 | 4 | `client` module and Postman collection | 4.0: ALL OK | |

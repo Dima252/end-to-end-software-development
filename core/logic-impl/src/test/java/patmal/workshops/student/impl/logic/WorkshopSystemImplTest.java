@@ -22,6 +22,7 @@ import patmal.workshops.api.model.Student;
 import patmal.workshops.api.model.Team;
 import patmal.workshops.api.model.Workshop;
 import patmal.workshops.student.impl.WorkshopSystemFactory;
+import patmal.workshops.student.impl.exception.ConflictException;
 
 /**
  * Own tests: the EX1 tests ported to JUnit, plus the EX3 team rules. They complement the course
@@ -156,34 +157,21 @@ class WorkshopSystemImplTest {
     }
 
     @Test
-    @DisplayName("re-associating a workshop updates both instructors")
-    void reassociateWorkshop() {
+    @DisplayName("the instructor of a workshop cannot be replaced, not even by the same one")
+    void instructorCannotBeReplaced() {
         Instructor i1 = system.createInstructor("i1", "I1", "i1@example.com");
         Instructor i2 = system.createInstructor("i2", "I2", "i2@example.com");
         Workshop w = workshop(i1, "A");
         system.createStudent("s1", "S1", "s1@example.com");
         system.createTeam("T", w, List.of("s1"));
 
-        system.associateWorkshopWithInstructor(i2, w);
+        assertThrows(ConflictException.class, () -> system.associateWorkshopWithInstructor(i2, w), "another one");
+        assertThrows(ConflictException.class, () -> system.associateWorkshopWithInstructor(i1, w), "the same one");
 
-        assertSame(i2, w.getInstructor(), "workshop instructor");
-        assertEquals(List.of(), i1.getWorkshops(), "old instructor lost the workshop");
-        assertEquals(List.of(w), i2.getWorkshops(), "new instructor has the workshop");
-        assertEquals(List.of(), system.getStudentsOfInstructor("i1"), "old instructor has no students");
-        assertEquals(List.of("s1"), ids(system.getStudentsOfInstructor("i2")), "new instructor has s1");
-        assertSame(i2, system.getStudent("s1").getInstructor(), "student instructor follows");
-    }
-
-    @Test
-    @DisplayName("associating twice does not duplicate the workshop")
-    void associateTwice() {
-        Instructor i1 = system.createInstructor("i1", "I1", "i1@example.com");
-        Workshop w = system.createWorkshop("A", "a");
-
-        system.associateWorkshopWithInstructor(i1, w);
-        system.associateWorkshopWithInstructor(i1, w);
-
-        assertEquals(1, i1.getWorkshops().size(), "workshop listed once");
+        assertSame(i1, w.getInstructor(), "workshop instructor");
+        assertEquals(List.of(w), i1.getWorkshops(), "listed once");
+        assertEquals(List.of(), i2.getWorkshops(), "i2 has no workshop");
+        assertSame(i1, system.getStudent("s1").getInstructor(), "student instructor");
     }
 
     @Test
@@ -263,21 +251,6 @@ class WorkshopSystemImplTest {
         assertNull(system.getStudent(null), "null student id");
         assertEquals(List.of(), system.getStudentsOfInstructor("nope"), "students of instructor");
         assertEquals(List.of(), system.getStudentsOfWorkshop(42), "students of workshop");
-    }
-
-    @Test
-    @DisplayName("student instructor follows a later re-association")
-    void instructorDerivedLive() {
-        Instructor i1 = system.createInstructor("i1", "I1", "i1@example.com");
-        Instructor i2 = system.createInstructor("i2", "I2", "i2@example.com");
-        Workshop w = workshop(i1, "A");
-        system.createStudent("s1", "S1", "s1@example.com");
-        system.createTeam("T", w, List.of("s1"));
-        assertSame(i1, system.getStudent("s1").getInstructor(), "instructor at registration");
-
-        system.associateWorkshopWithInstructor(i2, w);
-
-        assertSame(i2, system.getStudent("s1").getInstructor(), "instructor after re-association");
     }
 
     // ---------------------------------------------------------------- the EX3 team rules

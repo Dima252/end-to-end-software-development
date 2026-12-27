@@ -2,7 +2,7 @@
 
 ## EX3 – Spring Evolution
 
-The workshop registration system as a Maven multi-module project whose system is built by the Spring container. This section describes the current state of the repository; EX2 and EX1 follow below.
+The workshop registration system as a Maven multi-module project whose system is built by the Spring container. This section describes the current state of the repository; EX2 and EX1 follow below. **EX4 Part I is in progress** (`docs/EX4-plan.md`): the system already implements API 3.0 (see "What EX4 has added so far"), and the move to a Spring Boot server comes next.
 
 ### What changed from EX2
 
@@ -11,6 +11,14 @@ The workshop registration system as a Maven multi-module project whose system is
 - **Spring Framework 6.2.** The container creates the facade, the managers and the repository and wires them through their constructors. The settings come from `application.properties` through `@Value` and are checked at startup.
 - **Bridge and tester 3.0.** The tester gets its systems from `patmal.workshops.student.impl.WorkshopSystemFactory` instead of scanning for a class with a no-arg constructor (tester 2.0).
 - **Bonuses.** Settings can be overridden with `-D` (8.1, below), and the repository logs its contents when the container closes (8.2). The CSV import (8.3) was already done in EX2.
+
+### What EX4 has added so far
+
+- **API 3.0.** Workshop preferences of a student (stored in the student only; the interested students of a workshop are found through them), and deleting teams and workshops with everything that depends on them. Ids of deleted objects are not used again.
+- **The kind of a failure.** `NotFoundException`, `ConflictException` and `RuleViolationException` (package `...impl.exception`) are subclasses of `IllegalArgumentException`; wrong input stays a plain `IllegalArgumentException`. `createTeam` checks in this order: wrong input, unknown ids, conflicts, rules.
+- **An instructor cannot be replaced.** A workshop that already has an instructor rejects another association (`ConflictException`). In EX3 this was allowed.
+- **Limits for persons.** An id has 1 to 50 letters, digits, `-` or `_`; a name is not blank and has at most 100 characters; an e-mail has at most 254. Every line of a CSV import follows them too.
+- **Threads.** The operations of `WorkshopSystemImpl` are `synchronized`, because a server handles several requests at once.
 
 ### Requirements
 
@@ -24,20 +32,20 @@ The course API jars and the tester are not on Maven Central. They are in `lib/` 
 Windows (cmd or PowerShell):
 
 ```
-.\mvnw.cmd install:install-file "-Dfile=lib/model-2.0.jar" "-DgroupId=patmal.workshops" "-DartifactId=model" "-Dversion=2.0" "-Dpackaging=jar" "-DgeneratePom=true"
-.\mvnw.cmd install:install-file "-Dfile=lib/logic-2.0.jar" "-DgroupId=patmal.workshops" "-DartifactId=logic" "-Dversion=2.0" "-Dpackaging=jar" "-DgeneratePom=true"
+.\mvnw.cmd install:install-file "-Dfile=lib/model-3.0.jar" "-DgroupId=patmal.workshops" "-DartifactId=model" "-Dversion=3.0" "-Dpackaging=jar" "-DgeneratePom=true"
+.\mvnw.cmd install:install-file "-Dfile=lib/logic-3.0.jar" "-DgroupId=patmal.workshops" "-DartifactId=logic" "-Dversion=3.0" "-Dpackaging=jar" "-DgeneratePom=true"
 .\mvnw.cmd install:install-file "-Dfile=lib/workshop-tester-3.0.jar" "-DgroupId=patmal.workshops" "-DartifactId=workshop-tester" "-Dversion=3.0" "-Dpackaging=jar" "-DgeneratePom=true"
 ```
 
 Linux / macOS:
 
 ```
-./mvnw install:install-file "-Dfile=lib/model-2.0.jar" "-DgroupId=patmal.workshops" "-DartifactId=model" "-Dversion=2.0" "-Dpackaging=jar" "-DgeneratePom=true"
-./mvnw install:install-file "-Dfile=lib/logic-2.0.jar" "-DgroupId=patmal.workshops" "-DartifactId=logic" "-Dversion=2.0" "-Dpackaging=jar" "-DgeneratePom=true"
+./mvnw install:install-file "-Dfile=lib/model-3.0.jar" "-DgroupId=patmal.workshops" "-DartifactId=model" "-Dversion=3.0" "-Dpackaging=jar" "-DgeneratePom=true"
+./mvnw install:install-file "-Dfile=lib/logic-3.0.jar" "-DgroupId=patmal.workshops" "-DartifactId=logic" "-Dversion=3.0" "-Dpackaging=jar" "-DgeneratePom=true"
 ./mvnw install:install-file "-Dfile=lib/workshop-tester-3.0.jar" "-DgroupId=patmal.workshops" "-DartifactId=workshop-tester" "-Dversion=3.0" "-Dpackaging=jar" "-DgeneratePom=true"
 ```
 
-`-DgeneratePom=true` matters: each jar carries its own `pom.xml` inside `META-INF/maven/`, and that pom refers to a parent (`patmal.workshops:workshops-aggregator:1.0-SNAPSHOT`) that is not available. Without the flag, `install:install-file` installs that embedded pom and the build fails with "Failed to read artifact descriptor for patmal.workshops:model:jar:2.0". With the flag, a minimal pom (coordinates only) is generated instead.
+`-DgeneratePom=true` matters: each jar carries its own `pom.xml` inside `META-INF/maven/`, and that pom refers to a parent (`patmal.workshops:workshops-aggregator:1.0-SNAPSHOT`) that is not available. Without the flag, `install:install-file` installs that embedded pom and the build fails with "Failed to read artifact descriptor for patmal.workshops:model:jar:3.0". With the flag, a minimal pom (coordinates only) is generated instead.
 
 The installed jars therefore have no dependencies, so Maven knows nothing about what they use: a module that uses `logic` must also declare `model`.
 
@@ -100,7 +108,9 @@ core/pom.xml               aggregator and parent of model-impl and logic-impl
                            patmal.workshops.student.impl.logic
                              WorkshopSystemImpl (the only WorkshopSystem implementation, a facade)
                              InstructorManager, WorkshopManager, StudentManager, TeamManager,
-                             ExportManager, ImportManager (the rules), Validation
+                             DeleteManager, ExportManager, ImportManager (the rules), Validation
+                           patmal.workshops.student.impl.exception
+                             NotFoundException, ConflictException, RuleViolationException
                            patmal.workshops.student.impl.repository
                              WorkshopRepository (the only place that stores data),
                              InMemoryWorkshopRepository
@@ -109,10 +119,10 @@ app/                       patmal.workshops.student.impl.app.Main
                            src/main/resources: log4j2.xml, students.csv
                            builds workshop-cli.jar and runs the tester in verify
 lib/                       given API jars and testers (installed into ~/.m2, see above);
-                           model/logic 3.0 and tester 4.0 are for EX4 and not used by the build yet
+                           tester 4.0 is for the EX4 server and not used by the build yet
 .mvn/wrapper/, mvnw, mvnw.cmd   Maven Wrapper
 Ex1/                       EX1, kept unchanged (see below)
-docs/                      exercise guides, the EX2 and EX3 work plans, the EX1 submission link,
+docs/                      exercise guides, the EX2, EX3 and EX4 work plans, the EX1 submission link,
                            the EX4 REST contract (workshop-server-openapi.yaml)
 ```
 
@@ -121,7 +131,7 @@ Every module has the groupId `patmal.workshops.student.impl` and inherits the ve
 ### How Spring builds the system
 
 - **Configuration.** `WorkshopSystemConfig` (`@Configuration`) scans exactly two packages, `...impl.logic` and `...impl.repository`, and loads `application.properties` with `@PropertySource`.
-- **Beans.** The facade `WorkshopSystemImpl` (public, `@Component`), the six package-private managers (`@Component`) and `InMemoryWorkshopRepository` (package-private, `@Repository`). Every bean has one constructor, marked `@Autowired`, and keeps its collaborators in `final` fields.
+- **Beans.** The facade `WorkshopSystemImpl` (public, `@Component`), the seven package-private managers (`@Component`) and `InMemoryWorkshopRepository` (package-private, `@Repository`). Every bean has one constructor, marked `@Autowired`, and keeps its collaborators in `final` fields.
 - **Wiring.** facade → managers → `WorkshopRepository` (the interface). Between managers: `WorkshopManager` uses `InstructorManager`, `TeamManager` uses `WorkshopManager`, and `ImportManager` uses `StudentManager`. The in-memory repository is package-private in another package, so no manager can depend on it. The model classes are plain objects that the managers create with `new`; they are not beans and have no Spring annotations.
 - **Who starts a container.** The bridge starts a new container on every `create()` and returns the `WorkshopSystem` bean from it, so every system is new, empty and independent (nothing is kept in a static field). `Main` starts its own container in try-with-resources and does not use the bridge. The JUnit tests create their systems through the bridge, so they test the real wiring; the settings tests start their own container with a `MapPropertySource` in front of the file.
 - **Startup.** `TeamManager`'s `@PostConstruct` method logs the three settings and throws `IllegalStateException` when they make no sense (minimum below 1, maximum below minimum, instructor limit below the team minimum). The container then fails to start, and `Main` exits with code 1.
@@ -154,9 +164,9 @@ Build plugins (versions in the root `pluginManagement`): maven-assembly-plugin 3
 
 ### Design notes
 
-- `WorkshopSystemImpl` is a thin class that delegates to six package-private managers: instructors, workshops, students, teams, JSON export and CSV import. `ImportManager` creates every student through `StudentManager`, so every CSV line follows the rules of `createStudent`.
+- `WorkshopSystemImpl` is a thin class that delegates to seven package-private managers: instructors, workshops, students, teams, deleting, JSON export and CSV import. `ImportManager` creates every student through `StudentManager`, so every CSV line follows the rules of `createStudent`.
 - `WorkshopRepository` is the only place that stores data: insertion-ordered maps (every list comes back in creation order) and the workshop and team id counters. The managers ask it for an id only after the whole request is valid, so a rejected call changes no data and uses no id.
-- Team rules: a team registers only to a workshop with an instructor, has between `team.min-students` and `team.max-students` students, and an instructor has at most `instructor.max-students` distinct students over all workshops. The numbers (1, 3, 5) are in `core/logic-impl/src/main/resources/application.properties` and nowhere in the code; `TeamManager` receives them through `@Value`. As guide 3.1 says, these rules are checked in `createTeam`: `associateWorkshopWithInstructor` does not check them, so moving a workshop that already has teams to another instructor can take that instructor over `instructor.max-students`.
+- Team rules: a team registers only to a workshop with an instructor, has between `team.min-students` and `team.max-students` students, and an instructor has at most `instructor.max-students` distinct students over all workshops. The numbers (1, 3, 5) are in `core/logic-impl/src/main/resources/application.properties` and nowhere in the code; `TeamManager` receives them through `@Value`. They are checked in `createTeam`, which is enough: a workshop with teams always has an instructor, and the instructor cannot be replaced.
 - Every creation is logged at `info`, and every rejected operation at `warn` before the exception is rethrown.
 - E-mails are checked with Commons Validator. An invalid or `null` e-mail throws `IllegalArgumentException`.
 - JSON exports (Jackson): arrays in creation order, a missing relation is written as `null`, the nested objects never point back to an ancestor, files are UTF-8 and overwritten, and a missing folder throws `UncheckedIOException`.

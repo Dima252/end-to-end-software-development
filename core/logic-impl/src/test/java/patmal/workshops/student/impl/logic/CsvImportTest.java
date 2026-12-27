@@ -22,6 +22,7 @@ import org.junit.jupiter.api.io.TempDir;
 import patmal.workshops.api.logic.WorkshopSystem;
 import patmal.workshops.api.model.Student;
 import patmal.workshops.student.impl.WorkshopSystemFactory;
+import patmal.workshops.student.impl.exception.ConflictException;
 
 /** Own tests of importStudentDataFromFile (the CSV bonus). */
 class CsvImportTest {
@@ -118,7 +119,7 @@ class CsvImportTest {
         system.createStudent("s1", "Alice", "alice@students.edu");
         File file = csv("id,name,email\ns2,Bob,bob@students.edu\ns1,Again,again@students.edu\n");
 
-        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+        ConflictException e = assertThrows(ConflictException.class,
                 () -> system.importStudentDataFromFile(file));
 
         assertTrue(e.getMessage().startsWith("Line 3: "), e.getMessage());
@@ -175,6 +176,16 @@ class CsvImportTest {
         IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
                 () -> system.importStudentDataFromFile(file));
         assertTrue(e.getMessage().startsWith("Line 3: "), e.getMessage());
+    }
+
+    @Test
+    @DisplayName("a line follows the limits of a student: an id with a space is rejected")
+    void lineBreaksTheLimits() throws IOException {
+        File file = csv("id,name,email\ns1,Alice,alice@students.edu\ns 2,Bob,bob@students.edu\n");
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+                () -> system.importStudentDataFromFile(file));
+        assertTrue(e.getMessage().startsWith("Line 3: "), e.getMessage());
+        assertEquals(List.of("s1"), ids(system.getStudents()));
     }
 
     @Test

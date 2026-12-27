@@ -18,6 +18,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import patmal.workshops.api.model.Student;
+import patmal.workshops.student.impl.exception.ConflictException;
 
 /**
  * Registers students from a UTF-8 CSV file with the header {@code id,name,email}. Empty lines are
@@ -25,7 +26,7 @@ import patmal.workshops.api.model.Student;
  * as it is (no trimming), so the rules of createStudent apply.
  *
  * <p>Lines are processed in file order and the import stops at the first rejected line with an
- * {@link IllegalArgumentException}; the students of the lines before it stay registered. This is
+ * {@link IllegalArgumentException} (a {@link ConflictException} if the id is taken); the students of the lines before it stay registered. This is
  * what the guide requires, and the one place where an operation may change data and then fail.
  */
 @Component
@@ -91,6 +92,9 @@ class ImportManager {
                 }
                 try {
                     imported.add(students.create(line.get(0), line.get(1), line.get(2)));
+                } catch (ConflictException e) {
+                    // Keep the kind of the failure: the caller must be able to tell it from wrong input.
+                    throw new ConflictException("Line " + lineNumber + ": " + e.getMessage(), e);
                 } catch (IllegalArgumentException e) {
                     throw new IllegalArgumentException("Line " + lineNumber + ": " + e.getMessage(), e);
                 }

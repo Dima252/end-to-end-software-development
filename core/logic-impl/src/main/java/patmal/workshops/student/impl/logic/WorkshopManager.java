@@ -10,6 +10,8 @@ import org.springframework.stereotype.Component;
 
 import patmal.workshops.api.model.Instructor;
 import patmal.workshops.api.model.Workshop;
+import patmal.workshops.student.impl.exception.ConflictException;
+import patmal.workshops.student.impl.exception.NotFoundException;
 import patmal.workshops.student.impl.model.InstructorImpl;
 import patmal.workshops.student.impl.model.WorkshopImpl;
 import patmal.workshops.student.impl.repository.WorkshopRepository;
@@ -36,10 +38,17 @@ class WorkshopManager {
         return workshop;
     }
 
+    /** A workshop has one instructor, which cannot be replaced (not even by the same one). */
     void associate(Instructor instructor, Workshop workshop) {
         try {
+            Validation.requireNonNull(instructor, "Instructor");
+            Validation.requireNonNull(workshop, "Workshop");
             InstructorImpl knownInstructor = instructors.resolve(instructor);
             WorkshopImpl knownWorkshop = resolve(workshop);
+            if (knownWorkshop.getInstructor() != null) {
+                throw new ConflictException("Workshop " + knownWorkshop.getId() + " already has an instructor, '"
+                        + knownWorkshop.getInstructor().getId() + "'");
+            }
             knownWorkshop.setInstructor(knownInstructor);
             LOG.info("Assigned workshop {} to instructor '{}'", knownWorkshop.getId(), knownInstructor.getId());
         } catch (IllegalArgumentException e) {
@@ -62,7 +71,7 @@ class WorkshopManager {
         Validation.requireNonNull(workshop, "Workshop");
         WorkshopImpl known = repository.findWorkshop(workshop.getId());
         if (known == null || known != workshop) {
-            throw new IllegalArgumentException("Workshop '" + workshop.getId() + "' is not known to this system");
+            throw new NotFoundException("Workshop '" + workshop.getId() + "' is not known to this system");
         }
         return known;
     }

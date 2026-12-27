@@ -14,10 +14,12 @@ import patmal.workshops.student.impl.model.WorkshopImpl;
  *
  * <p>Lookups by an unknown or {@code null} id return {@code null}. Every {@code findAll...}
  * returns a new list, in creation order. Saving an object with an id that is already stored
- * replaces it; the managers check for duplicates before they save.
+ * replaces it; the managers check for duplicates before they save. Deleting removes only the
+ * object itself (nothing when the id is unknown); the cascades are rules, and belong to the managers.
  *
  * <p>The ids of workshops and teams are handed out here. Each call to {@code next...Id()} uses up
- * one id, so the managers call it only after the whole request is valid.
+ * one id, so the managers call it only after the whole request is valid. The id of a deleted object
+ * is not handed out again.
  */
 public interface WorkshopRepository {
 
@@ -42,6 +44,8 @@ public interface WorkshopRepository {
 
     List<WorkshopImpl> findAllWorkshops();
 
+    void deleteWorkshop(Integer id);
+
     /** The next free team id (1, 2, 3, ...). */
     int nextTeamId();
 
@@ -50,4 +54,6 @@ public interface WorkshopRepository {
     TeamImpl findTeam(Integer id);
 
     List<TeamImpl> findAllTeams();
+
+    void deleteTeam(Integer id);
 }

@@ -27,7 +27,7 @@
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
 
         <!-- Given course jars (installed with install:install-file, see README.md) -->
-        <workshops.api.version>2.0</workshops.api.version>
+        <workshops.api.version>3.0</workshops.api.version>
         <workshops.tester.version>3.0</workshops.tester.version>
 
         <!-- Library versions -->

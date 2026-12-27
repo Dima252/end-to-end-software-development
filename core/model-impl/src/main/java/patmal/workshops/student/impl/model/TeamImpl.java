@@ -54,6 +54,14 @@ public class TeamImpl implements Team {
         student.setTeam(this);
     }
 
+    /** Makes all the students of the team free and leaves the team empty. Updates both sides of the relation. */
+    public void releaseStudents() {
+        for (StudentImpl student : students) {
+            student.setTeam(null);
+        }
+        students.clear();
+    }
+
     /** Internal access to the members, used to derive the team mates of a student. */
     List<StudentImpl> members() {
         return students;

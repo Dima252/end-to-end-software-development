@@ -9,6 +9,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import patmal.workshops.api.model.Instructor;
+import patmal.workshops.student.impl.exception.ConflictException;
+import patmal.workshops.student.impl.exception.NotFoundException;
 import patmal.workshops.student.impl.model.InstructorImpl;
 import patmal.workshops.student.impl.repository.WorkshopRepository;
 
@@ -27,10 +29,9 @@ class InstructorManager {
 
     Instructor create(String id, String name, String email) {
         try {
-            Validation.requireNonNull(id, "Instructor id");
-            Validation.requireValidEmail(email, "Instructor e-mail");
+            Validation.requireValidPerson(id, name, email, "Instructor");
             if (repository.findInstructor(id) != null) {
-                throw new IllegalArgumentException("An instructor with id '" + id + "' already exists");
+                throw new ConflictException("An instructor with id '" + id + "' already exists");
             }
             InstructorImpl instructor = new InstructorImpl(id, name, email);
             repository.saveInstructor(instructor);
@@ -56,7 +57,7 @@ class InstructorManager {
         Validation.requireNonNull(instructor, "Instructor");
         InstructorImpl known = repository.findInstructor(instructor.getId());
         if (known == null || known != instructor) {
-            throw new IllegalArgumentException("Instructor '" + instructor.getId() + "' is not known to this system");
+            throw new NotFoundException("Instructor '" + instructor.getId() + "' is not known to this system");
         }
         return known;
     }

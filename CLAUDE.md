@@ -28,8 +28,8 @@ The course gives interface-only jars plus a tester. They are installed into `~/.
 
 | groupId | artifactId | version |
 |---|---|---|
-| `patmal.workshops` | `model` | `2.0` |
-| `patmal.workshops` | `logic` | `2.0` |
+| `patmal.workshops` | `model` | `3.0` (EX4; 2.0 until EX3) |
+| `patmal.workshops` | `logic` | `3.0` (EX4; 2.0 until EX3) |
 | `patmal.workshops` | `workshop-tester` | `3.0` (EX3; 2.0 was the EX2 tester) |
 
 - API packages: `patmal.workshops.api.model` (Person, Instructor, Student, Workshop, Team) and `patmal.workshops.api.logic` (WorkshopSystem).
