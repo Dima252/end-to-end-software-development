@@ -73,7 +73,8 @@ The submission tag `EX4-Spring-boot-Evolution` is placed only when we decide to 
 
 ### REST layer
 - DTOs are records with exactly the fields of the contract. `DtoMapper` reads `teamId` from `StudentImpl.getTeam()`, because the `Student` interface has only the team's name.
-- Strict JSON: unknown fields are refused, and so are `1.7` or `"4"` where the contract has an integer. By default Jackson would accept both silently.
+- Strict JSON: unknown fields are refused, and so are `1.7` or `"4"` where the contract has an integer, a number where it has a text, and anything after the document. By default Jackson would accept all of these silently. A number for a text has no property, so `JsonConfig` (`...impl.app.config`) sets it.
+- The same id twice in a list is also checked on the DTO (`@UniqueElements`): the controller looks up the workshop before it calls `createTeam`, so otherwise an unknown workshop (404) would hide the wrong request (400).
 - Lists: everything in one page, `page`, `size` and `sort` ignored (allowed in Part I).
 - Export and import go through the file operations of the Java API with a temporary file that is always deleted.
 - `ApiExceptionHandler` extends `ResponseEntityExceptionHandler`. Validation failures get an `errors` array. An unexpected exception is a 500 with a general text, and the details go only to the log.
@@ -100,7 +101,7 @@ The submission tag `EX4-Spring-boot-Evolution` is placed only when we decide to 
 | 0 | This plan; CLAUDE.md gets the EX4 rules (fixed names, Boot, `synchronized` now allowed, which parts of the `301` skill apply) | 3.0 | done |
 | 1 | API 3.0 and the logic: exception types, order of checks, preferences, deletes, no replacing of an instructor, person limits, `synchronized` facade. README install commands. 2.0 API jars removed from `lib/`. | 3.0: ALL OK | done (80 JUnit tests; tester 3.0 runs unchanged with API 3.0, flows 1–19 OK) |
 | 2 | Spring Boot: BOM, starters, Log4j 2 through Boot, Jackson 2, `WorkshopServer`, `workshop-server.jar`, `application.properties`, `dev` profile, Actuator. `Main`, `students.csv`, the assembly plugin and tester 3.0 removed. `dependency:tree` shows one logging implementation and one Jackson. | none (own test for Actuator) | done (87 JUnit tests; the jar starts on JDK 25 and 26) |
-| 3 | REST: DTOs, mapper, controllers, validation, error handling, exports; the import answers 501. Tester 4.0 in the build, and by hand against the packaged jar. Reviewed with the skills `302` and `303`. | 4.0: ALL OK (14, 15 skipped) | |
+| 3 | REST: DTOs, mapper, controllers, validation, error handling, exports; the import answers 501. Tester 4.0 in the build, and by hand against the packaged jar. Reviewed with the skills `302` and `303`. | 4.0: ALL OK (14, 15 skipped) | done (118 JUnit tests; tester 148/148 checks, also twice against the packaged jar) |
 | 4 | `client` module and Postman collection | 4.0: ALL OK | |
 | 5 | Bonuses, one commit each: 8.3 CSV import, 8.1 scheduled report, 8.2 springdoc 2.9.1 with two differences in the README | 4.0: ALL OK (only 14 skipped) | |
 | 6 | Cleanup: README EX4 section (EX3 shortened to a paragraph), CLAUDE.md, `.gitignore`, stale comments | 4.0: ALL OK | |

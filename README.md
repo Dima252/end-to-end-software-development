@@ -2,7 +2,7 @@
 
 ## EX4 Part I – Spring Boot Evolution (in progress)
 
-The workshop registration system as a Spring Boot server, in the same Maven multi-module project. This section describes the current state of the repository; EX2 and EX1 follow below. The server starts and answers the three Actuator endpoints. The REST API (`docs/workshop-server-openapi.yaml`) is the next stage of `docs/EX4-plan.md`.
+The workshop registration system as a Spring Boot server, in the same Maven multi-module project. This section describes the current state of the repository; EX2 and EX1 follow below. The server answers the REST API of the contract (`docs/workshop-server-openapi.yaml`) and the three Actuator endpoints. The Java client and the Postman collection are the next stage of `docs/EX4-plan.md`.
 
 ### What EX3 added to EX2
 
@@ -16,6 +16,7 @@ The submitted version is the tag `EX3-Spring-Evolution`. It also holds the comma
 ### What EX4 has added so far
 
 - **Spring Boot server.** `WorkshopServer` replaces the command line program, and `workshop-server.jar` replaces the uber jar. Boot's BOM decides the versions of Spring, Jackson, Log4j and JUnit.
+- **REST API.** Every path of the contract under `/api`, with DTOs, Bean Validation, and one class that turns every exception into a `problem+json` answer. The CSV import answers 501 for now. See "The REST layer" below.
 - **Actuator.** `/actuator/health`, `/actuator/info` and `/actuator/metrics`, and no other endpoint.
 - **API 3.0.** Workshop preferences of a student (stored in the student only; the interested students of a workshop are found through them), and deleting teams and workshops with everything that depends on them. Ids of deleted objects are not used again.
 - **The kind of a failure.** `NotFoundException`, `ConflictException` and `RuleViolationException` (package `...impl.exception`) are subclasses of `IllegalArgumentException`; wrong input stays a plain `IllegalArgumentException`. `createTeam` checks in this order: wrong input, unknown ids, conflicts, rules.
@@ -58,7 +59,7 @@ From the repository root (`./mvnw` on Linux / macOS):
 .\mvnw.cmd clean install
 ```
 
-This builds every module, runs the own JUnit tests (the ones in `app` start the server on a random free port) and produces the executable jar `app/target/workshop-server.jar`. `-DskipTests` skips the tests.
+This builds every module, runs the own JUnit tests (the ones in `app` start the server on a random free port, and one of them runs the course tester against it) and produces the executable jar `app/target/workshop-server.jar`. `-DskipTests` skips the tests.
 
 Start the server, which listens on port 8080 until it is stopped with Ctrl+C:
 
@@ -71,6 +72,21 @@ java -jar app/target/workshop-server.jar
 | `http://localhost:8080/actuator/health` | `{"status":"UP"}` |
 | `http://localhost:8080/actuator/info` | the name of the server and the version of the Maven project |
 | `http://localhost:8080/actuator/metrics/http.server.requests` | how many requests were handled (`COUNT`) |
+
+Create a workshop and read it back (in cmd or a Linux / macOS shell; PowerShell 5 loses the inner quotes):
+
+```
+curl -i -H "Content-Type: application/json" -d "{\"name\": \"Java\"}" http://localhost:8080/api/workshops
+curl http://localhost:8080/api/workshops/1
+```
+
+Run the course tester against the running server. It can be run again and again on the same server:
+
+```
+java -jar lib/workshop-tester-4.0.jar http://localhost:8080
+```
+
+The result is `RESULT: ALL OK` (148 checks). Flow 14 (paging, Part II) and flow 15 (the import) are skipped.
 
 Show the dependencies of every module:
 
@@ -118,11 +134,21 @@ core/pom.xml               aggregator and parent of model-impl and logic-impl
                              InMemoryWorkshopRepository
                            src/test: JUnit tests, log4j2-test.xml
 app/                       patmal.workshops.student.impl.app.WorkshopServer (the main class)
+                           patmal.workshops.student.impl.app.controller
+                             InstructorController, WorkshopController, StudentController,
+                             TeamController, ExportController (HTTP only), Locations
+                           patmal.workshops.student.impl.app.dto
+                             the request and response records, PageResponse, Limits, DtoMapper
+                           patmal.workshops.student.impl.app.error
+                             ApiExceptionHandler (exception -> status and problem+json)
+                           patmal.workshops.student.impl.app.config
+                             JsonConfig (part of the strict JSON settings)
                            src/main/resources: application.properties, application-dev.properties
-                           src/test: ActuatorTest
+                           src/test: WorkshopTesterTest (runs tester 4.0), RestApiTest,
+                             ApiExceptionHandlerTest, ActuatorTest
                            builds workshop-server.jar
 lib/                       given API jars (installed into ~/.m2, see above) and tester 4.0,
-                           which tests the REST API of a running server (next stage)
+                           which tests the REST API of a running server
 .mvn/wrapper/, mvnw, mvnw.cmd   Maven Wrapper
 Ex1/                       EX1, kept unchanged (see below)
 docs/                      exercise guides, the EX2, EX3 and EX4 work plans, the EX1 submission link,
@@ -140,6 +166,28 @@ Every module has the groupId `patmal.workshops.student.impl` and inherits the ve
 - **Startup.** `TeamManager`'s `@PostConstruct` method logs the three settings and throws `IllegalStateException` when they make no sense (minimum below 1, maximum below minimum, instructor limit below the team minimum). The container then fails to start, and the server exits with code 1.
 - **Shutdown.** The repository's `@PreDestroy` method logs what the system held, e.g. `System closing with students: 5, teams: 2, workshops: 3`. The shutdown hook of the container calls it when the JVM exits.
 
+### The REST layer
+
+- **Controllers** only do HTTP: read the request, call the `WorkshopSystem` interface, map the result to a DTO. They have no rules and no `catch`. When a lookup returns `null`, they throw `NotFoundException`.
+- **DTOs** are records with the fields of the contract. Objects refer to each other by id, so no answer has a cycle. `DtoMapper` does the conversion.
+- **Threads.** The model objects are live, so a controller calls the system and maps the result inside `synchronized (system)`, the same lock that the facade uses.
+- **Validation.** The limits of the contract are Bean Validation constraints on the request records. The wrong fields are listed in `errors`. The size of a team is not checked there, because it is a rule (422) and not a wrong request (400). The same id twice is checked there as well as in the managers, so that it is 400 even when the workshop is unknown. The managers have the last word on e-mails.
+- **Strict JSON.** Unknown fields, `1.7` or `"4"` for an integer, a number for a text, and anything after the document are 400. Four properties do this, and `JsonConfig` adds the case that has no property.
+- **Errors.** `ApiExceptionHandler` chooses the status:
+
+| Exception | Status |
+|---|---|
+| `NotFoundException` | 404 |
+| `ConflictException` | 409 |
+| `RuleViolationException` | 422 |
+| any other `IllegalArgumentException`, failed validation, unreadable JSON, wrong type in the path | 400 |
+| what Spring MVC raises (unknown path, wrong method, wrong content type) | 404, 405, 415 |
+| anything else | 500 with a general text; the details are only in the log |
+
+- **Log.** Every failed request is one `warn` line with its method, path, status and detail. A request that a manager rejects also has the line of the manager.
+- **Lists** are one page with all the elements; `page`, `size` and `sort` are ignored, as the contract allows in Part I.
+- **Exports** go through the file operations of the Java API, with a temporary file that is deleted before the answer is sent.
+
 ### Libraries
 
 The root imports the BOM of Spring Boot (`spring-boot-dependencies`, property `spring-boot.version`), which manages most versions. Libraries it does not know have their own property in the root pom. The child poms list dependencies without versions.
@@ -147,7 +195,7 @@ The root imports the BOM of Spring Boot (`spring-boot-dependencies`, property `s
 | Library | Version | Used in (scope) | Why | Brings with it |
 |---|---|---|---|---|
 | `spring-boot-starter-web` | 3.5.16 | app (compile) | The web server and REST | Spring MVC 6.2.19, embedded Tomcat 10.1.55, Jackson 2.21.4, Boot's auto-configuration, snakeyaml |
-| `spring-boot-starter-validation` | 3.5.16 | app (compile) | Bean Validation of the requests (used from the next stage) | Hibernate Validator 8.0.3 with jakarta.validation-api, jboss-logging (its logging facade, which finds Log4j 2) and classmate; tomcat-embed-el |
+| `spring-boot-starter-validation` | 3.5.16 | app (compile) | Bean Validation of the requests | Hibernate Validator 8.0.3 with jakarta.validation-api, jboss-logging (its logging facade, which finds Log4j 2) and classmate; tomcat-embed-el |
 | `spring-boot-starter-actuator` | 3.5.16 | app (compile) | The operational endpoints | Micrometer 1.15.12 (the metrics) with HdrHistogram and LatencyUtils |
 | `spring-boot-starter-log4j2` | 3.5.16 | app (compile) | Log4j 2 as the only logging implementation. Every other starter excludes `spring-boot-starter-logging` (Logback). | log4j-api, log4j-core, log4j-slf4j2-impl and log4j-jul 2.24.3 (the last two pass SLF4J and java.util.logging messages to Log4j), slf4j-api |
 | `spring-boot-starter-test` | 3.5.16 | app (test) | Tests against a running server | JUnit 5.12.2, Spring Test, Awaitility, and libraries we do not use (Mockito, AssertJ, JSONassert, ...) |
@@ -166,7 +214,6 @@ Build plugins (versions in the root `pluginManagement`): spring-boot-maven-plugi
 - logic-impl, *used undeclared* `spring-beans` and `spring-core`: the code uses `@Autowired` and `@Value` (spring-beans), and the tests use `MapPropertySource` and `NestedExceptionUtils` (spring-core). Both come with `spring-context` at the BOM's version. The guide says to add only `spring-context`, so they are not declared. That `spring-core` is used only by tests is reported as *non-test scoped test only*, for the same reason.
 - logic-impl, *used undeclared* `junit-jupiter-api` and `junit-jupiter-params`, *unused declared* `junit-jupiter`: `junit-jupiter` is JUnit's aggregator artifact (API, params and engine in one dependency), the way JUnit recommends.
 - logic-impl, *unused declared* `log4j-core`: the code uses only the Log4j API. The backend is found at runtime and is never referenced in the code.
-- app, *unused declared* `logic-impl`: Spring finds its beans by scanning, and no class of `app` refers to them until the controllers exist.
 - app, the starters as *unused declared* and the libraries behind them as *used undeclared*: a starter has no classes of its own, it only brings a group of libraries.
 
 ### Design notes

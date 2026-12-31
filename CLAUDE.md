@@ -38,7 +38,7 @@ The course gives interface-only jars plus a tester. The API jars are installed i
 
 ## EX4 Part I rules
 
-They apply from the stage of `docs/EX4-plan.md` that introduces them. Stages 0 to 2 are done.
+They apply from the stage of `docs/EX4-plan.md` that introduces them. Stages 0 to 3 are done.
 
 - `docs/workshop-server-openapi.yaml` is the fixed REST contract: paths, JSON structures and status codes exactly as written there.
 - API jars 3.0 (stage 1). Tester 4.0 talks HTTP to a running server: `java -jar lib/workshop-tester-4.0.jar http://localhost:8080`. It is run from `lib/`, never declared as a Maven dependency.
@@ -65,8 +65,8 @@ They apply from the stage of `docs/EX4-plan.md` that introduces them. Stages 0 t
 - Build everything: `mvn clean install` (or `./mvnw` / `mvnw.cmd` if the wrapper is present; Maven is not on PATH on this machine)
 - Dependency tree: `mvn dependency:tree`
 - Start the server: `java -jar app/target/workshop-server.jar` (`--spring.profiles.active=dev` for port 8081 and debug logging)
-- Run the tester against the running server (from stage 3): `java -jar lib/workshop-tester-4.0.jar http://localhost:8080`
-- The expected result is `RESULT: ALL OK`. From stage 3, run the tester before every commit that touches the implementation.
+- Run the tester against the running server (`WorkshopTesterTest` also runs it in the build): `java -jar lib/workshop-tester-4.0.jar http://localhost:8080`
+- The expected result is `RESULT: ALL OK`. Run the tester before every commit that touches the implementation.
 - EX1 (legacy): `Ex1\build.cmd` compiles, runs own tests and the EX1 tester.
 
 ## Environment
