@@ -18,28 +18,27 @@ Exercise guides live in `docs/`, with our work plan next to each (`docs/EX2-plan
 - Java packages start with `patmal.workshops.student.impl` (e.g. `...student.impl.model`, `...student.impl.logic`, `...student.impl.app`)
 - Our version: `1.0-SNAPSHOT`, declared once in the root pom and inherited
 - Module artifactIds: `core`, `model-impl`, `logic-impl`, `app`
-- Uber jar name: `workshop-cli.jar` (via `finalName`), built in `package`
+- Executable jar name: `workshop-server.jar` (via `finalName`), built in `package` by `spring-boot-maven-plugin`, port 8080 (until EX3: `workshop-cli.jar`)
 - Submission is a git tag on the submitted commit, with the exact name from the guide (EX2: `EX2-Maven-Evolution`, EX3: `EX3-Spring-Evolution`, EX4 Part I: `EX4-Spring-boot-Evolution`)
-- From EX4 stage 2: the executable jar is `workshop-server.jar` (replaces `workshop-cli.jar`), port 8080. New module `client` (stage 4)
+- New module `client` (EX4 stage 4)
 
 ## Given API (not on Maven Central)
 
-The course gives interface-only jars plus a tester. They are installed into `~/.m2` with `install:install-file` (commands in `README.md`):
+The course gives interface-only jars plus a tester. The API jars are installed into `~/.m2` with `install:install-file` (commands in `README.md`):
 
 | groupId | artifactId | version |
 |---|---|---|
 | `patmal.workshops` | `model` | `3.0` (EX4; 2.0 until EX3) |
 | `patmal.workshops` | `logic` | `3.0` (EX4; 2.0 until EX3) |
-| `patmal.workshops` | `workshop-tester` | `3.0` (EX3; 2.0 was the EX2 tester) |
 
 - API packages: `patmal.workshops.api.model` (Person, Instructor, Student, Workshop, Team) and `patmal.workshops.api.logic` (WorkshopSystem).
 - Install them with `-DgeneratePom=true`: each jar embeds a pom whose parent (`workshops-aggregator:1.0-SNAPSHOT`) does not exist, and without the flag `install:install-file` uses that pom and the build fails. The generated pom has no dependencies, so anything that depends on `logic` must also declare `model`.
 - Inspect a new API version with `javap -cp <jar> <class>` before coding against it.
-- The tester (3.0) gets the system only through the bridge `patmal.workshops.student.impl.WorkshopSystemFactory`: a public final class with `public static WorkshopSystem create()`, returning a new, independent, empty system on every call (no static state). The name is fixed. It loads it with `Class.forName`; `-Dworkshop.factory.class=...` overrides the name (handy for trying out a class outside the repo). Exit code 2 = bridge not found, 1 = a check failed.
+- The bridge `patmal.workshops.student.impl.WorkshopSystemFactory` (required by the EX3 tester, no longer used by the EX4 one) is kept and must keep working: a public final class with `public static WorkshopSystem create()`, returning a new, independent, empty system on every call (no static state).
 
 ## EX4 Part I rules
 
-They apply from the stage of `docs/EX4-plan.md` that introduces them. Until then the EX3 commands and versions in this file describe the build.
+They apply from the stage of `docs/EX4-plan.md` that introduces them. Stages 0 to 2 are done.
 
 - `docs/workshop-server-openapi.yaml` is the fixed REST contract: paths, JSON structures and status codes exactly as written there.
 - API jars 3.0 (stage 1). Tester 4.0 talks HTTP to a running server: `java -jar lib/workshop-tester-4.0.jar http://localhost:8080`. It is run from `lib/`, never declared as a Maven dependency.
@@ -54,9 +53,9 @@ They apply from the stage of `docs/EX4-plan.md` that introduces them. Until then
 
 - Hierarchy: root (aggregator + top parent) → `core` (aggregator + parent of `model-impl`, `logic-impl`) and `app`.
 - Every version is written exactly once, as a property in the root pom. Child poms never contain a `<version>` for a dependency or plugin.
-- Root `dependencyManagement` declares all third-party libraries, the API jars, the tester and our own modules (`${project.version}`).
+- Root `dependencyManagement` declares all third-party libraries (most through the Spring Boot BOM), the API jars and our own modules (`${project.version}`).
 - Plugin versions live in root `pluginManagement`; plugins are activated in the module that needs them.
-- Pick the right scope: the tester and test libraries are `test` scope (never packed into the uber jar).
+- Pick the right scope: test libraries are `test` scope (never packed into the executable jar).
 - `java.version` = 25, `maven.compiler.release` from it; `project.build.sourceEncoding` = UTF-8.
 - `mvn clean install` from the repo root must build everything with no manual step.
 - Third-party libraries: stable releases only (no alpha/beta/RC/milestone), widely used. After adding one, run `mvn dependency:tree` and be able to explain every transitive dependency.
@@ -65,9 +64,9 @@ They apply from the stage of `docs/EX4-plan.md` that introduces them. Until then
 
 - Build everything: `mvn clean install` (or `./mvnw` / `mvnw.cmd` if the wrapper is present; Maven is not on PATH on this machine)
 - Dependency tree: `mvn dependency:tree`
-- Run the tester against the uber jar (Windows uses `;`, Linux/macOS `:`):
-  `java -cp "lib/workshop-tester-3.0.jar;app/target/workshop-cli.jar" patmal.workshops.main.Main`
-- The expected result is `RESULT: ALL OK`. Run the tester before every commit that touches the implementation.
+- Start the server: `java -jar app/target/workshop-server.jar` (`--spring.profiles.active=dev` for port 8081 and debug logging)
+- Run the tester against the running server (from stage 3): `java -jar lib/workshop-tester-4.0.jar http://localhost:8080`
+- The expected result is `RESULT: ALL OK`. From stage 3, run the tester before every commit that touches the implementation.
 - EX1 (legacy): `Ex1\build.cmd` compiles, runs own tests and the EX1 tester.
 
 ## Environment
@@ -90,7 +89,7 @@ They apply from the stage of `docs/EX4-plan.md` that introduces them. Until then
 - From EX2: log every creation at `info` and every rejected operation at `warn`; e-mails are validated with a library (invalid or `null` → `IllegalArgumentException`); JSON and CSV are produced and read with libraries, never by string concatenation; file I/O failures → `UncheckedIOException`; files are UTF-8.
 - From EX3:
   - `WorkshopRepository` is the only place that stores data. Managers depend on the interface only (the in-memory implementation is package-private) and ask it for an id only after the whole request is valid.
-  - The team limits come from `application.properties` through `@Value` in `TeamManager`; the numbers appear nowhere else in the code. A `@PostConstruct` check rejects nonsensical settings.
+  - The team limits come from `application.properties` through `@Value` in `TeamManager`; the numbers appear nowhere else in the code, except as the defaults in those `@Value` expressions. A `@PostConstruct` check rejects nonsensical settings.
   - Constructor injection only (one `@Autowired` constructor, `final` fields). `@Component` for the facade and the managers, `@Repository` for the repository. `model-impl` stays free of Spring.
   - Every `WorkshopSystemFactory.create()` starts a new container; nothing static.
 
@@ -110,7 +109,7 @@ Seven third-party skills live in `.claude/skills/` (sources in `.claude/skills/S
   - Never run `versions:use-latest-releases` / `versions:use-latest-versions` (they rewrite poms) without asking.
   - Skip OWASP `dependency-check` unless asked: it downloads the whole NVD database.
 - `301-frameworks-spring-boot-core`: use it to review the Spring code (stage 4 and the pre-submission review). It targets Spring Boot 4; in EX3 only its Spring core parts apply (stereotypes, constructor injection, scope and lifecycle, narrow scanning, `@Primary`/`@Qualifier`, `jakarta.*`).
-  - Settings are injected with `@Value` and loaded with `@PropertySource`, as the guide requires. No `@ConfigurationProperties` / `@Validated` (Spring Boot only); invalid settings are rejected in a `@PostConstruct` check.
+  - Settings are injected with `@Value`; Boot loads `application.properties` (no `@PropertySource` any more). No `@ConfigurationProperties` / `@Validated`; invalid settings are rejected in a `@PostConstruct` check.
   - Stereotypes as in the guide: `@Component` for the facade and the managers, `@Repository` for the repository. No `@Service`.
   - EX4: Boot features the guide asks for are fine (`@SpringBootApplication`, profiles, `application-dev.properties`). Still `@Value`, `.properties` and the stereotypes above.
   - No Boot-only features in EX3: no `@SpringBootApplication`, profiles, `@Conditional*`, `application.yml`, graceful shutdown or virtual-thread settings, `@TestConfiguration`.

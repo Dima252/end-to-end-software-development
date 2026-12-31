@@ -30,7 +30,7 @@
             <artifactId>model</artifactId>
         </dependency>
 
-        <!-- The Spring container and its annotations (version from the Spring BOM in the root) -->
+        <!-- The Spring container and its annotations (version from the Spring Boot BOM in the root) -->
         <dependency>
             <groupId>org.springframework</groupId>
             <artifactId>spring-context</artifactId>
@@ -56,7 +56,7 @@
 
         <!-- The three JSON exports -->
         <dependency>
-            <groupId>tools.jackson.core</groupId>
+            <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
         </dependency>
 
@@ -73,10 +73,11 @@
             <scope>test</scope>
         </dependency>
 
-        <!-- Own tests (scope test, managed in the root) -->
+        <!-- Own tests -->
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
         </dependency>
     </dependencies>
 </project>

@@ -1,19 +1,22 @@
 # End to End Software Development
 
-## EX3 – Spring Evolution
+## EX4 Part I – Spring Boot Evolution (in progress)
 
-The workshop registration system as a Maven multi-module project whose system is built by the Spring container. This section describes the current state of the repository; EX2 and EX1 follow below. **EX4 Part I is in progress** (`docs/EX4-plan.md`): the system already implements API 3.0 (see "What EX4 has added so far"), and the move to a Spring Boot server comes next.
+The workshop registration system as a Spring Boot server, in the same Maven multi-module project. This section describes the current state of the repository; EX2 and EX1 follow below. The server starts and answers the three Actuator endpoints. The REST API (`docs/workshop-server-openapi.yaml`) is the next stage of `docs/EX4-plan.md`.
 
-### What changed from EX2
+### What EX3 added to EX2
 
-- **Repository layer.** All data lives in one repository (`WorkshopRepository`, implemented in memory). The managers keep no data. The EX2 helpers `JsonExporter` and `CsvImporter` became the managers `ExportManager` and `ImportManager`.
+- **Repository layer.** All data lives in one repository (`WorkshopRepository`, implemented in memory). The managers keep no data.
 - **Team rules.** A team registers only to a workshop that has an instructor, has 1 to 3 students, and an instructor has at most 5 students over all workshops. The three limits are settings.
-- **Spring Framework 6.2.** The container creates the facade, the managers and the repository and wires them through their constructors. The settings come from `application.properties` through `@Value` and are checked at startup.
-- **Bridge and tester 3.0.** The tester gets its systems from `patmal.workshops.student.impl.WorkshopSystemFactory` instead of scanning for a class with a no-arg constructor (tester 2.0).
-- **Bonuses.** Settings can be overridden with `-D` (8.1, below), and the repository logs its contents when the container closes (8.2). The CSV import (8.3) was already done in EX2.
+- **Spring.** The container creates the facade, the managers and the repository and wires them through their constructors.
+- **Bridge.** `patmal.workshops.student.impl.WorkshopSystemFactory` hands out a system to code that knows nothing about Spring.
+
+The submitted version is the tag `EX3-Spring-Evolution`. It also holds the command line program `workshop-cli.jar` and tester 3.0, which the server replaced.
 
 ### What EX4 has added so far
 
+- **Spring Boot server.** `WorkshopServer` replaces the command line program, and `workshop-server.jar` replaces the uber jar. Boot's BOM decides the versions of Spring, Jackson, Log4j and JUnit.
+- **Actuator.** `/actuator/health`, `/actuator/info` and `/actuator/metrics`, and no other endpoint.
 - **API 3.0.** Workshop preferences of a student (stored in the student only; the interested students of a workshop are found through them), and deleting teams and workshops with everything that depends on them. Ids of deleted objects are not used again.
 - **The kind of a failure.** `NotFoundException`, `ConflictException` and `RuleViolationException` (package `...impl.exception`) are subclasses of `IllegalArgumentException`; wrong input stays a plain `IllegalArgumentException`. `createTeam` checks in this order: wrong input, unknown ids, conflicts, rules.
 - **An instructor cannot be replaced.** A workshop that already has an instructor rejects another association (`ConflictException`). In EX3 this was allowed.
@@ -27,14 +30,13 @@ The workshop registration system as a Maven multi-module project whose system is
 
 ### One-time setup: install the given API jars
 
-The course API jars and the tester are not on Maven Central. They are in `lib/` and have to be installed into the local Maven repository (`~/.m2`) once on every computer, from the repository root. The `-D` arguments are quoted so that the same lines also work in PowerShell.
+The course API jars are not on Maven Central. They are in `lib/` and have to be installed into the local Maven repository (`~/.m2`) once on every computer, from the repository root. The `-D` arguments are quoted so that the same lines also work in PowerShell.
 
 Windows (cmd or PowerShell):
 
 ```
 .\mvnw.cmd install:install-file "-Dfile=lib/model-3.0.jar" "-DgroupId=patmal.workshops" "-DartifactId=model" "-Dversion=3.0" "-Dpackaging=jar" "-DgeneratePom=true"
 .\mvnw.cmd install:install-file "-Dfile=lib/logic-3.0.jar" "-DgroupId=patmal.workshops" "-DartifactId=logic" "-Dversion=3.0" "-Dpackaging=jar" "-DgeneratePom=true"
-.\mvnw.cmd install:install-file "-Dfile=lib/workshop-tester-3.0.jar" "-DgroupId=patmal.workshops" "-DartifactId=workshop-tester" "-Dversion=3.0" "-Dpackaging=jar" "-DgeneratePom=true"
 ```
 
 Linux / macOS:
@@ -42,7 +44,6 @@ Linux / macOS:
 ```
 ./mvnw install:install-file "-Dfile=lib/model-3.0.jar" "-DgroupId=patmal.workshops" "-DartifactId=model" "-Dversion=3.0" "-Dpackaging=jar" "-DgeneratePom=true"
 ./mvnw install:install-file "-Dfile=lib/logic-3.0.jar" "-DgroupId=patmal.workshops" "-DartifactId=logic" "-Dversion=3.0" "-Dpackaging=jar" "-DgeneratePom=true"
-./mvnw install:install-file "-Dfile=lib/workshop-tester-3.0.jar" "-DgroupId=patmal.workshops" "-DartifactId=workshop-tester" "-Dversion=3.0" "-Dpackaging=jar" "-DgeneratePom=true"
 ```
 
 `-DgeneratePom=true` matters: each jar carries its own `pom.xml` inside `META-INF/maven/`, and that pom refers to a parent (`patmal.workshops:workshops-aggregator:1.0-SNAPSHOT`) that is not available. Without the flag, `install:install-file` installs that embedded pom and the build fails with "Failed to read artifact descriptor for patmal.workshops:model:jar:3.0". With the flag, a minimal pom (coordinates only) is generated instead.
@@ -57,23 +58,19 @@ From the repository root (`./mvnw` on Linux / macOS):
 .\mvnw.cmd clean install
 ```
 
-This builds every module, runs the own JUnit tests and produces the uber jar `app/target/workshop-cli.jar` (the application with all its runtime dependencies). In the `verify` phase the build then runs the course tester against that jar (exec-maven-plugin, in a separate JVM), and a tester failure fails the build. `-DskipTests` skips both the own tests and the tester.
+This builds every module, runs the own JUnit tests (the ones in `app` start the server on a random free port) and produces the executable jar `app/target/workshop-server.jar`. `-DskipTests` skips the tests.
 
-Run the application with:
-
-```
-java -jar app/target/workshop-cli.jar [students.csv]
-```
-
-It fills a workshop system with demo data and writes `instructors.json`, `students.json` and `teams.json` to the current folder. The students are imported from the CSV file given as the argument; without an argument, the `students.csv` packed in the jar (`app/src/main/resources/students.csv`) is used. The file is UTF-8 with the header `id,name,email`; values may be quoted, e.g. `s2,"Friedman, Bob",bob@students.edu`. It must list at least 5 students: the first three form team Alpha, the fourth team Beta, and the rest stay free.
-
-Run the course tester by hand against the uber jar (on Linux / macOS use `:` instead of `;`):
+Start the server, which listens on port 8080 until it is stopped with Ctrl+C:
 
 ```
-java -cp "lib/workshop-tester-3.0.jar;app/target/workshop-cli.jar" patmal.workshops.main.Main
+java -jar app/target/workshop-server.jar
 ```
 
-The log level of the own code is `info` by default and can be changed with `-Dworkshop.log.level=...` (for example `warn` or `error`); the build's tester run uses `error`, so that only the tester's report is shown.
+| Address | Answer |
+|---|---|
+| `http://localhost:8080/actuator/health` | `{"status":"UP"}` |
+| `http://localhost:8080/actuator/info` | the name of the server and the version of the Maven project |
+| `http://localhost:8080/actuator/metrics/http.server.requests` | how many requests were handled (`COUNT`) |
 
 Show the dependencies of every module:
 
@@ -81,17 +78,23 @@ Show the dependencies of every module:
 .\mvnw.cmd dependency:tree
 ```
 
-### Overriding a setting from the command line
+### Settings and profiles
 
-The team limits are read from `application.properties` (`team.min-students`, `team.max-students`, `instructor.max-students`). Any of them can be changed for one run without touching a file:
+The settings are in `app/src/main/resources/application.properties`: the port, the team limits (`team.min-students`, `team.max-students`, `instructor.max-students`), the log levels and Actuator. Any of them can be changed for one run without touching the file:
 
 ```
-java -Dteam.max-students=2 -jar app/target/workshop-cli.jar
+java -jar app/target/workshop-server.jar --team.max-students=2
 ```
 
-The `-D` has to come before `-jar`; anything after the jar name is an argument for the application. The log then shows `Team settings: 1 to 2 students per team`, the demo team Alpha (3 students) is rejected with a warning, and `teams.json` holds only team Beta.
+The log then shows `Team settings: 1 to 2 students per team`.
 
-Why this works: `@Value("${team.max-students:3}")` does not read the file itself, it asks the container's `Environment`. The environment is an ordered list of property sources, and the first one that has the key wins. The JVM system properties (`-D...`) come first, then the operating system's environment variables, and the file loaded by `@PropertySource` is added last. So a `-D` value hides the one in the file. The `@PostConstruct` check in `TeamManager` still runs on the value that wins, so `-Dteam.max-students=0` stops the container just like a wrong value in the file would.
+Why this works: `@Value("${team.max-students:3}")` does not read the file itself, it asks the container's `Environment`. The environment is an ordered list of property sources, and the first one that has the key wins. Boot puts the command line first, then the JVM system properties (`-D...`), the environment variables, the file of the active profile, and `application.properties`. The number in the `@Value` expression is used only when no source has the key. The `@PostConstruct` check in `TeamManager` runs on the value that wins, so nonsensical settings (`--team.min-students=4`) stop the server with exit code 1.
+
+The profile `dev` (`application-dev.properties`) uses port 8081 and logs every HTTP request at `debug`:
+
+```
+java -jar app/target/workshop-server.jar --spring.profiles.active=dev
+```
 
 ### Project structure
 
@@ -101,10 +104,9 @@ pom.xml                    root: aggregator of core and app, parent of every mod
 core/pom.xml               aggregator and parent of model-impl and logic-impl
   model-impl/              patmal.workshops.student.impl.model
                              PersonImpl, InstructorImpl, StudentImpl, WorkshopImpl, TeamImpl
-  logic-impl/              patmal.workshops.student.impl.WorkshopSystemFactory (the bridge for the tester)
+  logic-impl/              patmal.workshops.student.impl.WorkshopSystemFactory (the bridge)
                            patmal.workshops.student.impl.config
                              WorkshopSystemConfig (the Spring configuration class)
-                           src/main/resources: application.properties (the team settings)
                            patmal.workshops.student.impl.logic
                              WorkshopSystemImpl (the only WorkshopSystem implementation, a facade)
                              InstructorManager, WorkshopManager, StudentManager, TeamManager,
@@ -115,11 +117,12 @@ core/pom.xml               aggregator and parent of model-impl and logic-impl
                              WorkshopRepository (the only place that stores data),
                              InMemoryWorkshopRepository
                            src/test: JUnit tests, log4j2-test.xml
-app/                       patmal.workshops.student.impl.app.Main
-                           src/main/resources: log4j2.xml, students.csv
-                           builds workshop-cli.jar and runs the tester in verify
-lib/                       given API jars and testers (installed into ~/.m2, see above);
-                           tester 4.0 is for the EX4 server and not used by the build yet
+app/                       patmal.workshops.student.impl.app.WorkshopServer (the main class)
+                           src/main/resources: application.properties, application-dev.properties
+                           src/test: ActuatorTest
+                           builds workshop-server.jar
+lib/                       given API jars (installed into ~/.m2, see above) and tester 4.0,
+                           which tests the REST API of a running server (next stage)
 .mvn/wrapper/, mvnw, mvnw.cmd   Maven Wrapper
 Ex1/                       EX1, kept unchanged (see below)
 docs/                      exercise guides, the EX2, EX3 and EX4 work plans, the EX1 submission link,
@@ -130,43 +133,47 @@ Every module has the groupId `patmal.workshops.student.impl` and inherits the ve
 
 ### How Spring builds the system
 
-- **Configuration.** `WorkshopSystemConfig` (`@Configuration`) scans exactly two packages, `...impl.logic` and `...impl.repository`, and loads `application.properties` with `@PropertySource`.
+- **Configuration.** `WorkshopServer` (`@SpringBootApplication`) switches on auto-configuration and scans the base package `patmal.workshops.student.impl`, so it finds the beans of `logic-impl`. `WorkshopSystemConfig` (`@Configuration`) scans only `...impl.logic` and `...impl.repository`; the bridge uses it to build a system without a server.
 - **Beans.** The facade `WorkshopSystemImpl` (public, `@Component`), the seven package-private managers (`@Component`) and `InMemoryWorkshopRepository` (package-private, `@Repository`). Every bean has one constructor, marked `@Autowired`, and keeps its collaborators in `final` fields.
 - **Wiring.** facade → managers → `WorkshopRepository` (the interface). Between managers: `WorkshopManager` uses `InstructorManager`, `TeamManager` uses `WorkshopManager`, and `ImportManager` uses `StudentManager`. The in-memory repository is package-private in another package, so no manager can depend on it. The model classes are plain objects that the managers create with `new`; they are not beans and have no Spring annotations.
-- **Who starts a container.** The bridge starts a new container on every `create()` and returns the `WorkshopSystem` bean from it, so every system is new, empty and independent (nothing is kept in a static field). `Main` starts its own container in try-with-resources and does not use the bridge. The JUnit tests create their systems through the bridge, so they test the real wiring; the settings tests start their own container with a `MapPropertySource` in front of the file.
-- **Startup.** `TeamManager`'s `@PostConstruct` method logs the three settings and throws `IllegalStateException` when they make no sense (minimum below 1, maximum below minimum, instructor limit below the team minimum). The container then fails to start, and `Main` exits with code 1.
-- **Shutdown.** The repository's `@PreDestroy` method logs what the system held, e.g. `System closing with students: 5, teams: 2, workshops: 3`. `Main` closes its container at the end of the try block, so the line is always in its log. A container started by the bridge cannot be closed by its caller (it gets no Spring type); it is closed by the shutdown hook the bridge registers, when the JVM exits. Log4j may already have stopped by then, so that line can be missing; the tester run logs only errors anyway.
-- **Bean logging.** `java -jar` logs every bean Spring creates and wires (`DefaultListableBeanFactory` at `debug`: "Creating shared instance of singleton bean ...", "Autowiring by type ..."). The level follows `-Dworkshop.log.level`.
+- **Who starts a container.** `WorkshopServer` starts one container with one system, shared by all requests. The bridge starts a new container on every `create()` and returns the `WorkshopSystem` bean from it, so every system is new, empty and independent (nothing is kept in a static field). It reads no settings file and uses the defaults of the `@Value` expressions. The JUnit tests of `logic-impl` create their systems through the bridge, so they test the real wiring.
+- **Startup.** `TeamManager`'s `@PostConstruct` method logs the three settings and throws `IllegalStateException` when they make no sense (minimum below 1, maximum below minimum, instructor limit below the team minimum). The container then fails to start, and the server exits with code 1.
+- **Shutdown.** The repository's `@PreDestroy` method logs what the system held, e.g. `System closing with students: 5, teams: 2, workshops: 3`. The shutdown hook of the container calls it when the JVM exits.
 
 ### Libraries
 
-All versions are properties in the root pom, and every library is declared in the root `dependencyManagement`. The child poms list dependencies without versions.
+The root imports the BOM of Spring Boot (`spring-boot-dependencies`, property `spring-boot.version`), which manages most versions. Libraries it does not know have their own property in the root pom. The child poms list dependencies without versions.
 
 | Library | Version | Used in (scope) | Why | Brings with it |
 |---|---|---|---|---|
-| Spring Framework (`spring-context`), through `spring-framework-bom` | 6.2.19 | logic-impl, app (compile) | The container: beans, constructor injection, component scanning, `@Value`. The guide asks for a recent 6.x. The BOM (imported in the root) gives every Spring module the same version. | spring-aop, spring-beans (`@Autowired`, `@Value`), spring-core (with spring-jcl, Spring's logging bridge, which finds the Log4j 2 API by itself), spring-expression (`${...}` and SpEL), all 6.2.19; micrometer-observation 1.15.12 with micrometer-commons (observation hooks of the container, unused here) |
-| Jakarta Annotations (`jakarta.annotation-api`) | 2.1.1 | logic-impl (compile) | `@PostConstruct` for the settings check and `@PreDestroy` for the shutdown log. Spring calls them only when this jar is on the class path, so it is packed into the uber jar. 2.1 is Jakarta EE 10, the level Spring 6 is built on. | nothing |
-| Log4j 2 (`log4j-api`, `log4j-core`) | 2.26.1 | `log4j-api`: logic-impl, app (compile). `log4j-core`: app (runtime), logic-impl (test) | Self-contained logging, no extra facade. The code uses only the API; the backend is chosen by the application. | nothing |
-| Apache Commons Validator | 1.11.0 | logic-impl (compile) | E-mail validation (`EmailValidator`), widely used and maintained by Apache | commons-beanutils 1.11.0, commons-digester 2.1 (read the validator's XML rule files), commons-logging 1.4.0 (its logging), commons-collections 3.2.2 (used by beanutils) |
-| Jackson (`tools.jackson.core:jackson-databind`) | 3.2.4 | logic-impl (compile) | The standard Java JSON library. Version 3 is the line Spring Boot 4 uses, which the next exercises need. | jackson-core 3.2.4 (streaming parser and writer), jackson-annotations 2.22 (the annotations are shared by Jackson 2 and 3, so they stay on the 2.x line) |
-| Apache Commons CSV | 1.14.1 | logic-impl (compile) | CSV import (bonus): quoted values, commas inside values, header check | commons-io 2.20.0, commons-codec 1.19.0 (internal helpers of commons-csv) |
-| JUnit Jupiter (`junit-jupiter`) | 6.1.3 | logic-impl (test) | Own unit tests | the JUnit API, params and engine, junit-platform, opentest4j, apiguardian-api, jspecify (all test scope) |
-| Course tester (`workshop-tester`) | 3.0 | app (test) | Runs in `verify`. Test scope keeps it out of the uber jar. | nothing (generated pom) |
+| `spring-boot-starter-web` | 3.5.16 | app (compile) | The web server and REST | Spring MVC 6.2.19, embedded Tomcat 10.1.55, Jackson 2.21.4, Boot's auto-configuration, snakeyaml |
+| `spring-boot-starter-validation` | 3.5.16 | app (compile) | Bean Validation of the requests (used from the next stage) | Hibernate Validator 8.0.3 with jakarta.validation-api, jboss-logging (its logging facade, which finds Log4j 2) and classmate; tomcat-embed-el |
+| `spring-boot-starter-actuator` | 3.5.16 | app (compile) | The operational endpoints | Micrometer 1.15.12 (the metrics) with HdrHistogram and LatencyUtils |
+| `spring-boot-starter-log4j2` | 3.5.16 | app (compile) | Log4j 2 as the only logging implementation. Every other starter excludes `spring-boot-starter-logging` (Logback). | log4j-api, log4j-core, log4j-slf4j2-impl and log4j-jul 2.24.3 (the last two pass SLF4J and java.util.logging messages to Log4j), slf4j-api |
+| `spring-boot-starter-test` | 3.5.16 | app (test) | Tests against a running server | JUnit 5.12.2, Spring Test, Awaitility, and libraries we do not use (Mockito, AssertJ, JSONassert, ...) |
+| `spring-context` | 6.2.19 (BOM) | logic-impl (compile) | The container: beans, constructor injection, component scanning, `@Value` | spring-aop, spring-beans, spring-core (with spring-jcl), spring-expression, micrometer-observation |
+| `jakarta.annotation-api` | 2.1.1 (BOM) | logic-impl (compile) | `@PostConstruct` and `@PreDestroy` | nothing |
+| `log4j-api`, `log4j-core` | 2.24.3 (BOM) | logic-impl (`log4j-api`: compile, `log4j-core`: test) | The code logs through the API only; the application chooses the backend | nothing |
+| Jackson (`jackson-databind`) | 2.21.4 (BOM) | logic-impl (compile) | The JSON exports. Jackson 2 is the line of Boot 3.5, so the server has one JSON library. | jackson-core, jackson-annotations |
+| Apache Commons Validator | 1.11.0 | logic-impl (compile) | E-mail validation (`EmailValidator`) | commons-beanutils 1.11.0, commons-digester 2.1, commons-collections 3.2.2. commons-logging is excluded: Spring's spring-jcl has the same classes. |
+| Apache Commons CSV | 1.14.1 | logic-impl (compile) | CSV import (bonus): quoted values, commas inside values, header check | commons-io 2.20.0, commons-codec 1.18.0 (the version of the BOM; Commons CSV itself asks for 1.19.0) |
+| `junit-jupiter` | 5.12.2 (BOM) | logic-impl (test) | Own unit tests | the JUnit API, params and engine |
 
-Build plugins (versions in the root `pluginManagement`): maven-assembly-plugin 3.8.0 (uber jar, `jar-with-dependencies`), exec-maven-plugin 3.6.4 (tester in `verify`), maven-dependency-plugin 3.11.0 (finds the tester jar for the class path; Maven's default 3.7.0 cannot read Java 25 class files, so `dependency:analyze` failed), plus the default lifecycle plugins (clean, resources, compiler, surefire, jar, install) pinned to current releases.
+Build plugins (versions in the root `pluginManagement`): spring-boot-maven-plugin 3.5.16 (`repackage` builds the executable jar), maven-dependency-plugin 3.11.0 (command line only; Maven's default 3.7.0 cannot read Java 25 class files), plus the default lifecycle plugins (clean, resources, compiler, surefire, jar, install) pinned to current releases.
 
 `.\mvnw.cmd dependency:analyze` reports a few warnings, all expected:
 
 - logic-impl, *used undeclared* `spring-beans` and `spring-core`: the code uses `@Autowired` and `@Value` (spring-beans), and the tests use `MapPropertySource` and `NestedExceptionUtils` (spring-core). Both come with `spring-context` at the BOM's version. The guide says to add only `spring-context`, so they are not declared. That `spring-core` is used only by tests is reported as *non-test scoped test only*, for the same reason.
 - logic-impl, *used undeclared* `junit-jupiter-api` and `junit-jupiter-params`, *unused declared* `junit-jupiter`: `junit-jupiter` is JUnit's aggregator artifact (API, params and engine in one dependency), the way JUnit recommends.
-- logic-impl and app, *unused declared* `log4j-core`: the code uses only the Log4j API. The backend is found at runtime and is never referenced in the code, which is exactly why it is `runtime` (app) and `test` (logic-impl).
-- app, *unused declared* `workshop-tester`: it is used by the build, not by the code. exec-maven-plugin runs it in `verify`.
+- logic-impl, *unused declared* `log4j-core`: the code uses only the Log4j API. The backend is found at runtime and is never referenced in the code.
+- app, *unused declared* `logic-impl`: Spring finds its beans by scanning, and no class of `app` refers to them until the controllers exist.
+- app, the starters as *unused declared* and the libraries behind them as *used undeclared*: a starter has no classes of its own, it only brings a group of libraries.
 
 ### Design notes
 
 - `WorkshopSystemImpl` is a thin class that delegates to seven package-private managers: instructors, workshops, students, teams, deleting, JSON export and CSV import. `ImportManager` creates every student through `StudentManager`, so every CSV line follows the rules of `createStudent`.
 - `WorkshopRepository` is the only place that stores data: insertion-ordered maps (every list comes back in creation order) and the workshop and team id counters. The managers ask it for an id only after the whole request is valid, so a rejected call changes no data and uses no id.
-- Team rules: a team registers only to a workshop with an instructor, has between `team.min-students` and `team.max-students` students, and an instructor has at most `instructor.max-students` distinct students over all workshops. The numbers (1, 3, 5) are in `core/logic-impl/src/main/resources/application.properties` and nowhere in the code; `TeamManager` receives them through `@Value`. They are checked in `createTeam`, which is enough: a workshop with teams always has an instructor, and the instructor cannot be replaced.
+- Team rules: a team registers only to a workshop with an instructor, has between `team.min-students` and `team.max-students` students, and an instructor has at most `instructor.max-students` distinct students over all workshops. The numbers (1, 3, 5) are in `application.properties` of `app`, and as the defaults in the `@Value` expressions of `TeamManager`, nowhere else. They are checked in `createTeam`, which is enough: a workshop with teams always has an instructor, and the instructor cannot be replaced.
 - Every creation is logged at `info`, and every rejected operation at `warn` before the exception is rethrown.
 - E-mails are checked with Commons Validator. An invalid or `null` e-mail throws `IllegalArgumentException`.
 - JSON exports (Jackson): arrays in creation order, a missing relation is written as `null`, the nested objects never point back to an ancestor, files are UTF-8 and overwritten, and a missing folder throws `UncheckedIOException`.

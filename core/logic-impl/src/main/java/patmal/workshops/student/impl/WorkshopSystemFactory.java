@@ -6,8 +6,8 @@ import patmal.workshops.api.logic.WorkshopSystem;
 import patmal.workshops.student.impl.config.WorkshopSystemConfig;
 
 /**
- * The bridge for code that works with the API only and knows nothing about Spring, such as the
- * course tester: it hands out a {@link WorkshopSystem} without the caller knowing how the system
+ * The bridge for code that works with the API only and knows nothing about Spring, such as our
+ * own tests: it hands out a {@link WorkshopSystem} without the caller knowing how the system
  * is built.
  *
  * <p>Every call starts a new Spring container and returns the system bean from it, so every

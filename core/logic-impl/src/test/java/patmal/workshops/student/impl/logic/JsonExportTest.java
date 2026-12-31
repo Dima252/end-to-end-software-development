@@ -17,8 +17,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.json.JsonMapper;
 
 import patmal.workshops.api.logic.WorkshopSystem;
 import patmal.workshops.api.model.Instructor;
@@ -206,14 +206,22 @@ class JsonExportTest {
         system.associateWorkshopWithInstructor(system.getInstructor("i2"), system.getWorkshop(4));
         system.createTeam("Gamma", system.getWorkshop(4), List.of("s4"));
         system.exportStudentsDataToJson(file);
-        assertEquals("Gamma", read(file).get(3).get("team").get("name").asString(), "s4 after the change");
+        assertEquals("Gamma", read(file).get(3).get("team").get("name").asText(), "s4 after the change");
     }
 
     private static JsonNode tree(String json) {
-        return MAPPER.readTree(json);
+        try {
+            return MAPPER.readTree(json);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     private static JsonNode read(File file) {
-        return MAPPER.readTree(file);
+        try {
+            return MAPPER.readTree(file);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 }

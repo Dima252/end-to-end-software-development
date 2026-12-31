@@ -13,9 +13,8 @@ import org.apache.logging.log4j.Logger;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import tools.jackson.databind.MapperFeature;
-import tools.jackson.databind.ObjectWriter;
-import tools.jackson.databind.json.JsonMapper;
+import com.fasterxml.jackson.databind.ObjectWriter;
+import com.fasterxml.jackson.databind.json.JsonMapper;
 
 import patmal.workshops.api.model.Instructor;
 import patmal.workshops.api.model.Person;
@@ -38,9 +37,8 @@ class ExportManager {
 
     private static final Logger LOG = LogManager.getLogger(ExportManager.class);
 
-    /** Keeps the fields in record order (id, name, ...) instead of Jackson 3's alphabetical default. */
+    /** Our own writer, not the server's: the settings of the REST API must not change the export files. */
     private static final ObjectWriter WRITER = JsonMapper.builder()
-            .disable(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY)
             .build()
             .writerWithDefaultPrettyPrinter();
 
@@ -150,8 +148,8 @@ class ExportManager {
     private static void write(File target, List<?> data, String what) {
         try {
             Validation.requireNonNull(target, "Target file");
-            String json = WRITER.writeValueAsString(data);
             try {
+                String json = WRITER.writeValueAsString(data);
                 Files.writeString(target.toPath(), json, StandardCharsets.UTF_8);
             } catch (IOException e) {
                 throw new UncheckedIOException("Cannot write " + target, e);

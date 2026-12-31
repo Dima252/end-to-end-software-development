@@ -22,8 +22,8 @@ import patmal.workshops.student.impl.WorkshopSystemFactory;
 import patmal.workshops.student.impl.config.WorkshopSystemConfig;
 
 /**
- * The team settings come from application.properties and can be overridden by a property source
- * with a higher precedence (a map, or the JVM system properties). Settings that make no sense stop
+ * Without a settings file the team settings are the defaults in the code. They can be overridden by
+ * a property source (a map, or the JVM system properties). Settings that make no sense stop
  * the container from starting.
  */
 class TeamSettingsTest {
@@ -47,7 +47,7 @@ class TeamSettingsTest {
     }
 
     @Test
-    @DisplayName("an overridden setting replaces the value of application.properties")
+    @DisplayName("an overridden setting replaces the default")
     void overriddenSetting() {
         try (AnnotationConfigApplicationContext context = start(Map.of("team.max-students", 2))) {
             WorkshopSystem system = context.getBean(WorkshopSystem.class);
@@ -64,8 +64,8 @@ class TeamSettingsTest {
     }
 
     @Test
-    @DisplayName("a JVM system property (-Dteam.max-students=2) replaces the value of application.properties")
-    void systemPropertyOverridesTheFile() {
+    @DisplayName("a JVM system property (-Dteam.max-students=2) replaces the default")
+    void systemPropertyOverridesTheDefault() {
         System.setProperty("team.max-students", "2");
         try {
             WorkshopSystem system = WorkshopSystemFactory.create();
@@ -83,7 +83,7 @@ class TeamSettingsTest {
         }
     }
 
-    /** Starts a container whose settings in the map take precedence over application.properties. */
+    /** Starts a container whose settings in the map replace the defaults. */
     private static AnnotationConfigApplicationContext start(Map<String, Object> settings) {
         AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext();
         context.getEnvironment().getPropertySources().addFirst(new MapPropertySource("test settings", settings));
