@@ -18,6 +18,7 @@ The submitted version is the tag `EX3-Spring-Evolution`. It also holds the comma
 - **Spring Boot server.** `WorkshopServer` replaces the command line program, and `workshop-server.jar` replaces the uber jar. Boot's BOM decides the versions of Spring, Jackson, Log4j and JUnit.
 - **REST API.** Every path of the contract under `/api`, with DTOs, Bean Validation, and one class that turns every exception into a `problem+json` answer. See "The REST layer" below.
 - **CSV import (bonus 8.3).** `POST /api/students/import` takes a multipart upload with the file in the part `file`.
+- **Scheduled report (bonus 8.1).** When it starts and then every 30 seconds, the server logs how many instructors, workshops, teams, students and free students it has.
 - **Actuator.** `/actuator/health`, `/actuator/info` and `/actuator/metrics`, and no other endpoint.
 - **Client and Postman.** The module `client` calls the server from Java code, and `postman/` holds a collection with every request. See "Trying the server" below.
 - **API 3.0.** Workshop preferences of a student (stored in the student only; the interested students of a workshop are found through them), and deleting teams and workshops with everything that depends on them. Ids of deleted objects are not used again.
@@ -119,7 +120,7 @@ Show the dependencies of every module:
 
 ### Settings and profiles
 
-The settings are in `app/src/main/resources/application.properties`: the port, the team limits (`team.min-students`, `team.max-students`, `instructor.max-students`), the log levels and Actuator. Any of them can be changed for one run without touching the file:
+The settings are in `app/src/main/resources/application.properties`: the port, the team limits (`team.min-students`, `team.max-students`, `instructor.max-students`), the interval of the report (`report.interval`), the log levels and Actuator. Any of them can be changed for one run without touching the file:
 
 ```
 java -jar app/target/workshop-server.jar --team.max-students=2
@@ -166,9 +167,11 @@ app/                       patmal.workshops.student.impl.app.WorkshopServer (the
                              ApiExceptionHandler (exception -> status and problem+json)
                            patmal.workshops.student.impl.app.config
                              JsonConfig (part of the strict JSON settings)
+                           patmal.workshops.student.impl.app.report
+                             StatusReport (the scheduled line in the log)
                            src/main/resources: application.properties, application-dev.properties
                            src/test: WorkshopTesterTest (runs tester 4.0), RestApiTest,
-                             ApiExceptionHandlerTest, ActuatorTest
+                             ApiExceptionHandlerTest, ActuatorTest, StatusReportTest
                            builds workshop-server.jar
 client/                    patmal.workshops.student.impl.client
                              Main (the scenario), ApiClient (sends and prints one request);
@@ -191,6 +194,7 @@ Every module has the groupId `patmal.workshops.student.impl` and inherits the ve
 - **Wiring.** facade → managers → `WorkshopRepository` (the interface). Between managers: `WorkshopManager` uses `InstructorManager`, `TeamManager` uses `WorkshopManager`, and `ImportManager` uses `StudentManager`. The in-memory repository is package-private in another package, so no manager can depend on it. The model classes are plain objects that the managers create with `new`; they are not beans and have no Spring annotations.
 - **Who starts a container.** `WorkshopServer` starts one container with one system, shared by all requests. The bridge starts a new container on every `create()` and returns the `WorkshopSystem` bean from it, so every system is new, empty and independent (nothing is kept in a static field). It reads no settings file and uses the defaults of the `@Value` expressions. The JUnit tests of `logic-impl` create their systems through the bridge, so they test the real wiring.
 - **Startup.** `TeamManager`'s `@PostConstruct` method logs the three settings and throws `IllegalStateException` when they make no sense (minimum below 1, maximum below minimum, instructor limit below the team minimum). The container then fails to start, and the server exits with code 1.
+- **Scheduling.** `@EnableScheduling` on `WorkshopServer` makes Spring look for `@Scheduled` methods and call them from a thread of its own. `StatusReport` reads all its numbers inside one `synchronized (system)`, so they belong to the same moment. The bridge does not switch scheduling on.
 - **Shutdown.** The repository's `@PreDestroy` method logs what the system held, e.g. `System closing with students: 5, teams: 2, workshops: 3`. The shutdown hook of the container calls it when the JVM exits.
 
 ### The REST layer
