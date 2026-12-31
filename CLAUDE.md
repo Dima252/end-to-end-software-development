@@ -5,7 +5,7 @@ Course repository for "End to End Software Development". One system, a workshop 
 | Exercise | Topic | Where |
 |---|---|---|
 | EX1 | Vanilla Java, plain IntelliJ modules | `Ex1/` (frozen, kept for history; tag `EX1-Vanilla`) |
-| EX2 | Maven multi-module, external libraries, uber jar | repo root (`pom.xml`, `core/`, `app/`) |
+| EX2 | Maven multi-module, external libraries, uber jar | repo root (`pom.xml`, `core/`, `app/`; `client/` since EX4) |
 | EX3 | Spring core: container, beans, DI, `@Value` settings, the bridge `WorkshopSystemFactory` | same Maven project, evolved in place |
 | EX4 Part I | Spring Boot server: REST, validation, error handling, Actuator, Postman, Java client | same Maven project (current exercise; stages in `docs/EX4-plan.md`) |
 | EX4 Part II | Persistence: JPA, Spring Data, PostgreSQL | same Maven project (guide not received yet) |
@@ -20,7 +20,7 @@ Exercise guides live in `docs/`, with our work plan next to each (`docs/EX2-plan
 - Module artifactIds: `core`, `model-impl`, `logic-impl`, `app`
 - Executable jar name: `workshop-server.jar` (via `finalName`), built in `package` by `spring-boot-maven-plugin`, port 8080 (until EX3: `workshop-cli.jar`)
 - Submission is a git tag on the submitted commit, with the exact name from the guide (EX2: `EX2-Maven-Evolution`, EX3: `EX3-Spring-Evolution`, EX4 Part I: `EX4-Spring-boot-Evolution`)
-- New module `client` (EX4 stage 4)
+- Module `client` (package `...student.impl.client`): talks to the server over HTTP only, depends on Jackson and on none of our modules
 
 ## Given API (not on Maven Central)
 
@@ -38,7 +38,7 @@ The course gives interface-only jars plus a tester. The API jars are installed i
 
 ## EX4 Part I rules
 
-They apply from the stage of `docs/EX4-plan.md` that introduces them. Stages 0 to 3 are done.
+They apply from the stage of `docs/EX4-plan.md` that introduces them. Stages 0 to 4 are done.
 
 - `docs/workshop-server-openapi.yaml` is the fixed REST contract: paths, JSON structures and status codes exactly as written there.
 - API jars 3.0 (stage 1). Tester 4.0 talks HTTP to a running server: `java -jar lib/workshop-tester-4.0.jar http://localhost:8080`. It is run from `lib/`, never declared as a Maven dependency.
@@ -51,7 +51,7 @@ They apply from the stage of `docs/EX4-plan.md` that introduces them. Stages 0 t
 
 ## Maven rules (graded)
 
-- Hierarchy: root (aggregator + top parent) → `core` (aggregator + parent of `model-impl`, `logic-impl`) and `app`.
+- Hierarchy: root (aggregator + top parent) → `core` (aggregator + parent of `model-impl`, `logic-impl`), `app` and `client`.
 - Every version is written exactly once, as a property in the root pom. Child poms never contain a `<version>` for a dependency or plugin.
 - Root `dependencyManagement` declares all third-party libraries (most through the Spring Boot BOM), the API jars and our own modules (`${project.version}`).
 - Plugin versions live in root `pluginManagement`; plugins are activated in the module that needs them.
@@ -66,7 +66,9 @@ They apply from the stage of `docs/EX4-plan.md` that introduces them. Stages 0 t
 - Dependency tree: `mvn dependency:tree`
 - Start the server: `java -jar app/target/workshop-server.jar` (`--spring.profiles.active=dev` for port 8081 and debug logging)
 - Run the tester against the running server (`WorkshopTesterTest` also runs it in the build): `java -jar lib/workshop-tester-4.0.jar http://localhost:8080`
-- The expected result is `RESULT: ALL OK`. Run the tester before every commit that touches the implementation.
+- Run the client against the running server: `mvn -q -pl client exec:java` (`-Dexec.args=<address>` for another address)
+- `postman/workshop-server.postman_collection.json` covers every operation; change it together with the API (stage 5: the import expects 501 until then)
+- The expected result of the tester is `RESULT: ALL OK`. Run the tester before every commit that touches the implementation.
 - EX1 (legacy): `Ex1\build.cmd` compiles, runs own tests and the EX1 tester.
 
 ## Environment

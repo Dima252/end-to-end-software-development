@@ -2,7 +2,7 @@
 
 ## EX4 Part I – Spring Boot Evolution (in progress)
 
-The workshop registration system as a Spring Boot server, in the same Maven multi-module project. This section describes the current state of the repository; EX2 and EX1 follow below. The server answers the REST API of the contract (`docs/workshop-server-openapi.yaml`) and the three Actuator endpoints. The Java client and the Postman collection are the next stage of `docs/EX4-plan.md`.
+The workshop registration system as a Spring Boot server, in the same Maven multi-module project. This section describes the current state of the repository; EX2 and EX1 follow below. The server answers the REST API of the contract (`docs/workshop-server-openapi.yaml`) and the three Actuator endpoints. A small Java client and a Postman collection show how to use it.
 
 ### What EX3 added to EX2
 
@@ -18,6 +18,7 @@ The submitted version is the tag `EX3-Spring-Evolution`. It also holds the comma
 - **Spring Boot server.** `WorkshopServer` replaces the command line program, and `workshop-server.jar` replaces the uber jar. Boot's BOM decides the versions of Spring, Jackson, Log4j and JUnit.
 - **REST API.** Every path of the contract under `/api`, with DTOs, Bean Validation, and one class that turns every exception into a `problem+json` answer. The CSV import answers 501 for now. See "The REST layer" below.
 - **Actuator.** `/actuator/health`, `/actuator/info` and `/actuator/metrics`, and no other endpoint.
+- **Client and Postman.** The module `client` calls the server from Java code, and `postman/` holds a collection with every request. See "Trying the server" below.
 - **API 3.0.** Workshop preferences of a student (stored in the student only; the interested students of a workshop are found through them), and deleting teams and workshops with everything that depends on them. Ids of deleted objects are not used again.
 - **The kind of a failure.** `NotFoundException`, `ConflictException` and `RuleViolationException` (package `...impl.exception`) are subclasses of `IllegalArgumentException`; wrong input stays a plain `IllegalArgumentException`. `createTeam` checks in this order: wrong input, unknown ids, conflicts, rules.
 - **An instructor cannot be replaced.** A workshop that already has an instructor rejects another association (`ConflictException`). In EX3 this was allowed.
@@ -88,6 +89,21 @@ java -jar lib/workshop-tester-4.0.jar http://localhost:8080
 
 The result is `RESULT: ALL OK` (148 checks). Flow 14 (paging, Part II) and flow 15 (the import) are skipped.
 
+### Trying the server
+
+Both need a running server, and both can run again and again on the same one: the instructor and student ids get a new suffix in every run.
+
+**Java client** (module `client`, after a build). It creates people, workshops and a team, sets preferences, provokes a 409, deletes the team, and prints every request and answer. Every step checks the status it gets; the exit code is 1 if one is unexpected or no server answers.
+
+```
+.\mvnw.cmd -q -pl client exec:java
+.\mvnw.cmd -q -pl client exec:java "-Dexec.args=http://localhost:8081"
+```
+
+**Postman.** Import `postman/workshop-server.postman_collection.json` and choose *Run collection*. The folders run in order, because the requests save the ids that later requests use. It covers every operation of the contract and the errors 400, 404, 409 and 422, and every request checks its answer. The collection variable `baseUrl` is the address of the server. The CSV import is expected to answer 501 for now.
+
+### Dependencies of the modules
+
 Show the dependencies of every module:
 
 ```
@@ -115,7 +131,7 @@ java -jar app/target/workshop-server.jar --spring.profiles.active=dev
 ### Project structure
 
 ```
-pom.xml                    root: aggregator of core and app, parent of every module;
+pom.xml                    root: aggregator of core, app and client, parent of every module;
                            all versions (properties), dependencyManagement, pluginManagement
 core/pom.xml               aggregator and parent of model-impl and logic-impl
   model-impl/              patmal.workshops.student.impl.model
@@ -147,6 +163,10 @@ app/                       patmal.workshops.student.impl.app.WorkshopServer (the
                            src/test: WorkshopTesterTest (runs tester 4.0), RestApiTest,
                              ApiExceptionHandlerTest, ActuatorTest
                            builds workshop-server.jar
+client/                    patmal.workshops.student.impl.client
+                             Main (the scenario), ApiClient (sends and prints one request);
+                           uses none of the other modules
+postman/                   the Postman collection
 lib/                       given API jars (installed into ~/.m2, see above) and tester 4.0,
                            which tests the REST API of a running server
 .mvn/wrapper/, mvnw, mvnw.cmd   Maven Wrapper
@@ -202,12 +222,12 @@ The root imports the BOM of Spring Boot (`spring-boot-dependencies`, property `s
 | `spring-context` | 6.2.19 (BOM) | logic-impl (compile) | The container: beans, constructor injection, component scanning, `@Value` | spring-aop, spring-beans, spring-core (with spring-jcl), spring-expression, micrometer-observation |
 | `jakarta.annotation-api` | 2.1.1 (BOM) | logic-impl (compile) | `@PostConstruct` and `@PreDestroy` | nothing |
 | `log4j-api`, `log4j-core` | 2.24.3 (BOM) | logic-impl (`log4j-api`: compile, `log4j-core`: test) | The code logs through the API only; the application chooses the backend | nothing |
-| Jackson (`jackson-databind`) | 2.21.4 (BOM) | logic-impl (compile) | The JSON exports. Jackson 2 is the line of Boot 3.5, so the server has one JSON library. | jackson-core, jackson-annotations |
+| Jackson (`jackson-databind`) | 2.21.4 (BOM) | logic-impl, client (compile) | The JSON exports, and the bodies of the client. Jackson 2 is the line of Boot 3.5, so the server has one JSON library. | jackson-core, jackson-annotations |
 | Apache Commons Validator | 1.11.0 | logic-impl (compile) | E-mail validation (`EmailValidator`) | commons-beanutils 1.11.0, commons-digester 2.1, commons-collections 3.2.2. commons-logging is excluded: Spring's spring-jcl has the same classes. |
 | Apache Commons CSV | 1.14.1 | logic-impl (compile) | CSV import (bonus): quoted values, commas inside values, header check | commons-io 2.20.0, commons-codec 1.18.0 (the version of the BOM; Commons CSV itself asks for 1.19.0) |
 | `junit-jupiter` | 5.12.2 (BOM) | logic-impl (test) | Own unit tests | the JUnit API, params and engine |
 
-Build plugins (versions in the root `pluginManagement`): spring-boot-maven-plugin 3.5.16 (`repackage` builds the executable jar), maven-dependency-plugin 3.11.0 (command line only; Maven's default 3.7.0 cannot read Java 25 class files), plus the default lifecycle plugins (clean, resources, compiler, surefire, jar, install) pinned to current releases.
+Build plugins (versions in the root `pluginManagement`): spring-boot-maven-plugin 3.5.16 (`repackage` builds the executable jar), maven-dependency-plugin 3.11.0 (command line only; Maven's default 3.7.0 cannot read Java 25 class files), exec-maven-plugin 3.8.0 (`exec:java` starts the client), plus the default lifecycle plugins (clean, resources, compiler, surefire, jar, install) pinned to current releases.
 
 `.\mvnw.cmd dependency:analyze` reports a few warnings, all expected:
 
