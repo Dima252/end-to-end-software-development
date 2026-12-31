@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.URI;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -26,10 +28,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.RequestEntity;
 import org.springframework.http.ResponseEntity;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
 
 /**
  * What the course tester does not check, or not in detail. The server is shared by all the tests, so
@@ -145,7 +150,7 @@ class RestApiTest {
             "GET,    /api/students?free=maybe,   400",
             "DELETE, /api/students/s1,           405",
             "PUT,    /api/teams,                 405",
-            "POST,   /api/students/import,       501"})
+            "POST,   /api/students/import,       415"})
     @DisplayName("requests that no controller accepts are problem+json too")
     void springErrors(String method, String path, int status) {
         URI address = URI.create(http.getRootUri() + path);
@@ -187,6 +192,57 @@ class RestApiTest {
         Set<String> all = new TreeSet<>(freeIds);
         all.addAll(teamIds);
         assertEquals(idsOf("/api/students"), all);
+    }
+
+    // ---------------------------------------------------------------- CSV import
+
+    @Test
+    @DisplayName("an import answers 200 with the new students in file order")
+    void importStudents() {
+        String first = newId();
+        String second = newId();
+
+        ResponseEntity<JsonNode> answer = upload("file",
+                "id,name,email\n" + first + ",\"Katz, Zo\u00EB\",z@univ.edu\n" + second + ",Bob,b@univ.edu\n",
+                StandardCharsets.UTF_8);
+
+        assertEquals(200, answer.getStatusCode().value());
+        assertTrue(answer.getBody().isArray());
+        assertEquals(2, answer.getBody().size());
+        assertEquals("Katz, Zo\u00EB", answer.getBody().get(0).path("name").asText());
+        assertEquals(get("/api/students/" + first).getBody(), answer.getBody().get(0));
+        assertEquals(get("/api/students/" + second).getBody(), answer.getBody().get(1));
+    }
+
+    @Test
+    @DisplayName("an import stops at the first rejected line with its status; the lines before it stay")
+    void importStopsAtRejectedLine() {
+        String taken = newStudent();
+        String before = newId();
+        String after = newId();
+        JsonNode problem = expectProblem(409, upload("file", "id,name,email\n" + before + ",A,a@univ.edu\n"
+                + taken + ",B,b@univ.edu\n" + after + ",C,c@univ.edu\n", StandardCharsets.UTF_8));
+        assertTrue(problem.path("detail").asText().startsWith("Line 3: "));
+        assertEquals(200, get("/api/students/" + before).getStatusCode().value());
+        expectProblem(404, get("/api/students/" + after));
+
+        expectProblem(400, upload("file", "id,name,email\n" + after + ",C,nobody\n", StandardCharsets.UTF_8));
+    }
+
+    @Test
+    @DisplayName("an upload that is not the CSV file that was expected is 400, and too large a file is 413")
+    void wrongUpload() {
+        String line = newId() + ",Zo\u00EB,z@univ.edu\n";
+        expectProblem(400, upload("file", "name,id,email\n" + line, StandardCharsets.UTF_8));
+        expectProblem(400, upload("file", "", StandardCharsets.UTF_8));
+        expectProblem(400, upload("file", "id,name,email\n" + line, StandardCharsets.ISO_8859_1));
+        expectProblem(400, upload("other", "id,name,email\n" + line, StandardCharsets.UTF_8));
+        expectProblem(400, send(HttpMethod.POST, "/api/students/import", "no parts here",
+                MediaType.parseMediaType("multipart/form-data; boundary=x")));
+        expectProblem(400, send(HttpMethod.POST, "/api/students/import", "no boundary",
+                MediaType.MULTIPART_FORM_DATA));
+        expectProblem(415, post("/api/students/import", "{}"));
+        expectProblem(413, upload("file", "x".repeat(1024 * 1024 + 1), StandardCharsets.UTF_8));
     }
 
     // ---------------------------------------------------------------- threads
@@ -285,6 +341,19 @@ class RestApiTest {
 
     private ResponseEntity<JsonNode> put(String path, String json) {
         return send(HttpMethod.PUT, path, json, MediaType.APPLICATION_JSON);
+    }
+
+    private ResponseEntity<JsonNode> upload(String part, String content, Charset charset) {
+        MultiValueMap<String, Object> parts = new LinkedMultiValueMap<>();
+        // A part is sent as a file only when it has a file name.
+        parts.add(part, new ByteArrayResource(content.getBytes(charset)) {
+            @Override
+            public String getFilename() {
+                return "students.csv";
+            }
+        });
+        return http.exchange(RequestEntity.post("/api/students/import")
+                .contentType(MediaType.MULTIPART_FORM_DATA).body(parts), JsonNode.class);
     }
 
     private ResponseEntity<JsonNode> send(HttpMethod method, String path, String body, MediaType type) {

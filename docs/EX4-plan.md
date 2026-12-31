@@ -94,6 +94,11 @@ The submission tag `EX4-Spring-boot-Evolution` is placed only when we decide to 
 - `logic-impl`: the existing tests adapted, new ones for preferences, both cascades, ids not reused, and the exception type of every rejection.
 - `app`: tester 4.0, plus tests for what it does not check: the `errors` array, wrong method (405), wrong content type (415), strict numbers, only three actuator endpoints, and parallel requests.
 
+### Bonuses (approved 2026-12-31)
+- **CSV import:** the upload goes to a temporary file, and only the import and the mapping hold the lock. A broken multipart body is 400. A file that is not UTF-8 is now `IllegalArgumentException` (400) instead of `UncheckedIOException`. The upload limit stays at Spring's 1 MB (413).
+- **Scheduled report:** `StatusReport` in `...impl.app.report`, `@EnableScheduling` on `WorkshopServer` (not in `logic-impl`, where the bridge would start it too), the setting `report.interval=30s`, all counts read under one lock.
+- **API documentation:** springdoc **2.10.3** (the plan said 2.9.1): the newest 2.x, built on Boot 3.5.16, with security fixes for the bundled Swagger UI. Default addresses, and no Swagger annotations, so the comparison with the contract is honest.
+
 ## Stages
 
 | # | Stage | Tester in the build | Status |
@@ -103,7 +108,7 @@ The submission tag `EX4-Spring-boot-Evolution` is placed only when we decide to 
 | 2 | Spring Boot: BOM, starters, Log4j 2 through Boot, Jackson 2, `WorkshopServer`, `workshop-server.jar`, `application.properties`, `dev` profile, Actuator. `Main`, `students.csv`, the assembly plugin and tester 3.0 removed. `dependency:tree` shows one logging implementation and one Jackson. | none (own test for Actuator) | done (87 JUnit tests; the jar starts on JDK 25 and 26) |
 | 3 | REST: DTOs, mapper, controllers, validation, error handling, exports; the import answers 501. Tester 4.0 in the build, and by hand against the packaged jar. Reviewed with the skills `302` and `303`. | 4.0: ALL OK (14, 15 skipped) | done (118 JUnit tests; tester 148/148 checks, also twice against the packaged jar) |
 | 4 | `client` module and Postman collection | 4.0: ALL OK | done (client and collection each run twice on the same packaged server; collection 52 requests, 97 checks) |
-| 5 | Bonuses, one commit each: 8.3 CSV import, 8.1 scheduled report, 8.2 springdoc 2.9.1 with two differences in the README | 4.0: ALL OK (only 14 skipped) | |
+| 5 | Bonuses, one commit each: 8.3 CSV import, 8.1 scheduled report, 8.2 springdoc 2.10.3 with two differences in the README | 4.0: ALL OK (only 14 skipped) | 8.3 done (122 JUnit tests; tester 159/159 checks) |
 | 6 | Cleanup: README EX4 section (EX3 shortened to a paragraph), CLAUDE.md, `.gitignore`, stale comments | 4.0: ALL OK | |
 | 7 | **Pre-submission testing** (below) | 4.0: ALL OK | |
 

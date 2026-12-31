@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
@@ -73,6 +74,12 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     }
 
     // ---------------------------------------------------------------- failures found by Spring MVC
+
+    /** An upload whose multipart body is broken. Too large an upload is 413, from the base class. */
+    @ExceptionHandler(MultipartException.class)
+    public ResponseEntity<Object> brokenUpload(MultipartException e, WebRequest request) {
+        return answer(e, HttpStatus.BAD_REQUEST, "The body of the request is not a valid multipart upload", request);
+    }
 
     /** Bean Validation: one entry in {@code errors} for every wrong field, in a fixed order. */
     @Override

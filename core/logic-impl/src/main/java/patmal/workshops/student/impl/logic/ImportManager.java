@@ -3,6 +3,7 @@ package patmal.workshops.student.impl.logic;
 import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -60,12 +61,15 @@ class ImportManager {
 
     /**
      * Reads the whole file first, so that an error while parsing the text can only be a format
-     * error (IllegalArgumentException), never a read error (UncheckedIOException).
+     * error (IllegalArgumentException), never a read error (UncheckedIOException). A file that is
+     * not UTF-8 is a format error too: it was read, but its content is wrong.
      */
     private static String read(File source) {
         try {
             String text = Files.readString(source.toPath(), StandardCharsets.UTF_8);
             return text.startsWith(BYTE_ORDER_MARK) ? text.substring(1) : text;
+        } catch (CharacterCodingException e) {
+            throw new IllegalArgumentException("The file is not UTF-8 text", e);
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot read " + source, e);
         }

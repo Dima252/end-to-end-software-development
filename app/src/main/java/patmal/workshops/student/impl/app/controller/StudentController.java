@@ -1,11 +1,14 @@
 package patmal.workshops.student.impl.app.controller;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 
 import jakarta.validation.Valid;
 
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -15,7 +18,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.multipart.MultipartFile;
 
 import patmal.workshops.api.logic.WorkshopSystem;
 import patmal.workshops.api.model.Student;
@@ -60,9 +63,21 @@ public class StudentController {
         }
     }
 
-    @PostMapping("/import")
-    public void importStudents() {
-        throw new ResponseStatusException(HttpStatus.NOT_IMPLEMENTED, "The CSV import is not implemented");
+    /**
+     * The students of a CSV file. The Java API reads from a file, so each request uses a temporary file
+     * of its own. The upload is copied before the lock is taken, so it does not hold up other requests.
+     */
+    @PostMapping(path = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public List<StudentResponse> importStudents(@RequestParam("file") MultipartFile upload) throws IOException {
+        Path file = Files.createTempFile("workshop-import-", ".csv");
+        try {
+            upload.transferTo(file);
+            synchronized (system) {
+                return system.importStudentDataFromFile(file.toFile()).stream().map(mapper::toResponse).toList();
+            }
+        } finally {
+            Files.deleteIfExists(file);
+        }
     }
 
     @GetMapping("/{id}")

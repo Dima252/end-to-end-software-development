@@ -568,12 +568,9 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"status is 501\", () => pm.response.to.have.status(501));",
-                  "pm.test(\"the answer is a problem\", () => {",
-                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
-                  "    pm.expect(pm.response.json()).to.include.keys(\"title\", \"status\", \"detail\");",
-                  "    pm.expect(pm.response.json().status).to.equal(501);",
-                  "});"
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"the answer is the list of the new students\", () =>",
+                  "    pm.expect(pm.response.json().map(s => s.name)).to.eql([\"Dave Azulay\"]));"
                 ]
               }
             }
@@ -597,7 +594,7 @@
                 "import"
               ]
             },
-            "description": "A bonus that is not implemented yet, so the answer is 501. The multipart body is written out, so that no file is needed.",
+            "description": "The multipart body is written out, so that no file is needed.",
             "body": {
               "mode": "raw",
               "raw": "--csv\r\nContent-Disposition: form-data; name=\"file\"; filename=\"students.csv\"\r\nContent-Type: text/csv\r\n\r\nid,name,email\r\ndave-{{run}},Dave Azulay,dave@students.edu\r\n--csv--\r\n"

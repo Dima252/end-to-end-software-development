@@ -67,7 +67,7 @@ They apply from the stage of `docs/EX4-plan.md` that introduces them. Stages 0 t
 - Start the server: `java -jar app/target/workshop-server.jar` (`--spring.profiles.active=dev` for port 8081 and debug logging)
 - Run the tester against the running server (`WorkshopTesterTest` also runs it in the build): `java -jar lib/workshop-tester-4.0.jar http://localhost:8080`
 - Run the client against the running server: `mvn -q -pl client exec:java` (`-Dexec.args=<address>` for another address)
-- `postman/workshop-server.postman_collection.json` covers every operation; change it together with the API (stage 5: the import expects 501 until then)
+- `postman/workshop-server.postman_collection.json` covers every operation; change it together with the API
 - The expected result of the tester is `RESULT: ALL OK`. Run the tester before every commit that touches the implementation.
 - EX1 (legacy): `Ex1\build.cmd` compiles, runs own tests and the EX1 tester.
 

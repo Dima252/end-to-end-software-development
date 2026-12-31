@@ -16,7 +16,8 @@ The submitted version is the tag `EX3-Spring-Evolution`. It also holds the comma
 ### What EX4 has added so far
 
 - **Spring Boot server.** `WorkshopServer` replaces the command line program, and `workshop-server.jar` replaces the uber jar. Boot's BOM decides the versions of Spring, Jackson, Log4j and JUnit.
-- **REST API.** Every path of the contract under `/api`, with DTOs, Bean Validation, and one class that turns every exception into a `problem+json` answer. The CSV import answers 501 for now. See "The REST layer" below.
+- **REST API.** Every path of the contract under `/api`, with DTOs, Bean Validation, and one class that turns every exception into a `problem+json` answer. See "The REST layer" below.
+- **CSV import (bonus 8.3).** `POST /api/students/import` takes a multipart upload with the file in the part `file`.
 - **Actuator.** `/actuator/health`, `/actuator/info` and `/actuator/metrics`, and no other endpoint.
 - **Client and Postman.** The module `client` calls the server from Java code, and `postman/` holds a collection with every request. See "Trying the server" below.
 - **API 3.0.** Workshop preferences of a student (stored in the student only; the interested students of a workshop are found through them), and deleting teams and workshops with everything that depends on them. Ids of deleted objects are not used again.
@@ -81,13 +82,19 @@ curl -i -H "Content-Type: application/json" -d "{\"name\": \"Java\"}" http://loc
 curl http://localhost:8080/api/workshops/1
 ```
 
+Import students from a CSV file (`curl.exe` in PowerShell):
+
+```
+curl -F "file=@students.csv" http://localhost:8080/api/students/import
+```
+
 Run the course tester against the running server. It can be run again and again on the same server:
 
 ```
 java -jar lib/workshop-tester-4.0.jar http://localhost:8080
 ```
 
-The result is `RESULT: ALL OK` (148 checks). Flow 14 (paging, Part II) and flow 15 (the import) are skipped.
+The result is `RESULT: ALL OK` (159 checks). Only flow 14 (paging, Part II) is skipped.
 
 ### Trying the server
 
@@ -100,7 +107,7 @@ Both need a running server, and both can run again and again on the same one: th
 .\mvnw.cmd -q -pl client exec:java "-Dexec.args=http://localhost:8081"
 ```
 
-**Postman.** Import `postman/workshop-server.postman_collection.json` and choose *Run collection*. The folders run in order, because the requests save the ids that later requests use. It covers every operation of the contract and the errors 400, 404, 409 and 422, and every request checks its answer. The collection variable `baseUrl` is the address of the server. The CSV import is expected to answer 501 for now.
+**Postman.** Import `postman/workshop-server.postman_collection.json` and choose *Run collection*. The folders run in order, because the requests save the ids that later requests use. It covers every operation of the contract and the errors 400, 404, 409 and 422, and every request checks its answer. The collection variable `baseUrl` is the address of the server.
 
 ### Dependencies of the modules
 
@@ -200,13 +207,14 @@ Every module has the groupId `patmal.workshops.student.impl` and inherits the ve
 | `NotFoundException` | 404 |
 | `ConflictException` | 409 |
 | `RuleViolationException` | 422 |
-| any other `IllegalArgumentException`, failed validation, unreadable JSON, wrong type in the path | 400 |
-| what Spring MVC raises (unknown path, wrong method, wrong content type) | 404, 405, 415 |
+| any other `IllegalArgumentException`, failed validation, unreadable JSON, a broken upload, wrong type in the path | 400 |
+| what Spring MVC raises (unknown path, wrong method, wrong content type, too large an upload) | 404, 405, 415, 413 |
 | anything else | 500 with a general text; the details are only in the log |
 
 - **Log.** Every failed request is one `warn` line with its method, path, status and detail. A request that a manager rejects also has the line of the manager.
 - **Lists** are one page with all the elements; `page`, `size` and `sort` are ignored, as the contract allows in Part I.
 - **Exports** go through the file operations of the Java API, with a temporary file that is deleted before the answer is sent.
+- **The CSV import** does the same with the uploaded file. It answers with the new students, or with the error of the first rejected line (the lines before it stay registered). A missing part `file`, a broken multipart body and a file that is not UTF-8 are 400, another content type is 415, and a file over 1 MB (Spring's default) is 413.
 
 ### Libraries
 
@@ -244,7 +252,7 @@ Build plugins (versions in the root `pluginManagement`): spring-boot-maven-plugi
 - Every creation is logged at `info`, and every rejected operation at `warn` before the exception is rethrown.
 - E-mails are checked with Commons Validator. An invalid or `null` e-mail throws `IllegalArgumentException`.
 - JSON exports (Jackson): arrays in creation order, a missing relation is written as `null`, the nested objects never point back to an ancestor, files are UTF-8 and overwritten, and a missing folder throws `UncheckedIOException`.
-- CSV import (Commons CSV): UTF-8 (a BOM is skipped), the header must be exactly `id,name,email`, and values are not trimmed. The import stops at the first rejected line with `IllegalArgumentException` ("Line N: ..."), keeping the students added before it. A file that cannot be read throws `UncheckedIOException`.
+- CSV import (Commons CSV): UTF-8 (a BOM is skipped), the header must be exactly `id,name,email`, and values are not trimmed. The import stops at the first rejected line with `IllegalArgumentException` ("Line N: ..."), keeping the students added before it. A file that is not UTF-8 is wrong input too (`IllegalArgumentException`); a file that cannot be read throws `UncheckedIOException`.
 
 ## EX2 – Maven Evolution
 

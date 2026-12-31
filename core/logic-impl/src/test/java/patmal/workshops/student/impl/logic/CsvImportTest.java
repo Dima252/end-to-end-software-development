@@ -189,6 +189,16 @@ class CsvImportTest {
     }
 
     @Test
+    @DisplayName("a file that is not UTF-8 is a format error, not an I/O error")
+    void notUtf8() throws IOException {
+        Path file = folder.resolve("latin1.csv");
+        Files.writeString(file, "id,name,email\ns1,Zo\u00EB,zoe@students.edu\n", StandardCharsets.ISO_8859_1);
+
+        assertThrows(IllegalArgumentException.class, () -> system.importStudentDataFromFile(file.toFile()));
+        assertEquals(List.of(), system.getStudents());
+    }
+
+    @Test
     @DisplayName("a missing file results in an UncheckedIOException")
     void missingFile() {
         File missing = folder.resolve("no-such-file.csv").toFile();
