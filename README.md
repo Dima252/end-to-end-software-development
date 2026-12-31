@@ -19,6 +19,7 @@ The submitted version is the tag `EX3-Spring-Evolution`. It also holds the comma
 - **REST API.** Every path of the contract under `/api`, with DTOs, Bean Validation, and one class that turns every exception into a `problem+json` answer. See "The REST layer" below.
 - **CSV import (bonus 8.3).** `POST /api/students/import` takes a multipart upload with the file in the part `file`.
 - **Scheduled report (bonus 8.1).** When it starts and then every 30 seconds, the server logs how many instructors, workshops, teams, students and free students it has.
+- **Generated API documentation (bonus 8.2).** The server describes its own API at `/v3/api-docs`, with an interactive page at `/swagger-ui.html`. See "The generated API description" below.
 - **Actuator.** `/actuator/health`, `/actuator/info` and `/actuator/metrics`, and no other endpoint.
 - **Client and Postman.** The module `client` calls the server from Java code, and `postman/` holds a collection with every request. See "Trying the server" below.
 - **API 3.0.** Workshop preferences of a student (stored in the student only; the interested students of a workshop are found through them), and deleting teams and workshops with everything that depends on them. Ids of deleted objects are not used again.
@@ -75,6 +76,8 @@ java -jar app/target/workshop-server.jar
 | `http://localhost:8080/actuator/health` | `{"status":"UP"}` |
 | `http://localhost:8080/actuator/info` | the name of the server and the version of the Maven project |
 | `http://localhost:8080/actuator/metrics/http.server.requests` | how many requests were handled (`COUNT`) |
+| `http://localhost:8080/swagger-ui.html` | an interactive page of the API |
+| `http://localhost:8080/v3/api-docs` | the generated OpenAPI description (JSON) |
 
 Create a workshop and read it back (in cmd or a Linux / macOS shell; PowerShell 5 loses the inner quotes):
 
@@ -171,7 +174,8 @@ app/                       patmal.workshops.student.impl.app.WorkshopServer (the
                              StatusReport (the scheduled line in the log)
                            src/main/resources: application.properties, application-dev.properties
                            src/test: WorkshopTesterTest (runs tester 4.0), RestApiTest,
-                             ApiExceptionHandlerTest, ActuatorTest, StatusReportTest
+                             ApiExceptionHandlerTest, ActuatorTest, StatusReportTest,
+                             ApiDocsTest
                            builds workshop-server.jar
 client/                    patmal.workshops.student.impl.client
                              Main (the scenario), ApiClient (sends and prints one request);
@@ -220,6 +224,15 @@ Every module has the groupId `patmal.workshops.student.impl` and inherits the ve
 - **Exports** go through the file operations of the Java API, with a temporary file that is deleted before the answer is sent.
 - **The CSV import** does the same with the uploaded file. It answers with the new students, or with the error of the first rejected line (the lines before it stay registered). A missing part `file`, a broken multipart body and a file that is not UTF-8 are 400, another content type is 415, and a file over 1 MB (Spring's default) is 413.
 
+### The generated API description
+
+springdoc reads the controllers and the DTOs of the running server and writes an OpenAPI description from them. The code has no Swagger annotations, so the description contains only what springdoc can find by itself. Compared with the contract (`docs/workshop-server-openapi.yaml`), two differences are:
+
+1. **The status codes.** For `POST /api/teams` the contract lists 201, 400, 404, 409 and 422, and the generated description lists only 200. The controller sets 201 (and `Location`) while it runs, through `ResponseEntity.created(...)`, and `ApiExceptionHandler` chooses the error status in the same way. springdoc sees only the declared types, so it assumes 200. The same holds for every other operation: no error answer is described. Only the 204 of the two delete operations is right, because it is declared with an annotation.
+2. **Fields that may be `null`.** In the contract every field of a student is `required`, and `teamId`, `teamName` and `instructorId` are `nullable`: they are always present, and `null` for a free student. In the generated `StudentResponse` no field is required and none may be `null`, because nothing in the Java record says so. The request records are described better: their Bean Validation constraints become `required`, `maxLength` and `pattern`.
+
+So the generated description is good for trying the server, and the contract stays the document to program against.
+
 ### Libraries
 
 The root imports the BOM of Spring Boot (`spring-boot-dependencies`, property `spring-boot.version`), which manages most versions. Libraries it does not know have their own property in the root pom. The child poms list dependencies without versions.
@@ -230,6 +243,7 @@ The root imports the BOM of Spring Boot (`spring-boot-dependencies`, property `s
 | `spring-boot-starter-validation` | 3.5.16 | app (compile) | Bean Validation of the requests | Hibernate Validator 8.0.3 with jakarta.validation-api, jboss-logging (its logging facade, which finds Log4j 2) and classmate; tomcat-embed-el |
 | `spring-boot-starter-actuator` | 3.5.16 | app (compile) | The operational endpoints | Micrometer 1.15.12 (the metrics) with HdrHistogram and LatencyUtils |
 | `spring-boot-starter-log4j2` | 3.5.16 | app (compile) | Log4j 2 as the only logging implementation. Every other starter excludes `spring-boot-starter-logging` (Logback). | log4j-api, log4j-core, log4j-slf4j2-impl and log4j-jul 2.24.3 (the last two pass SLF4J and java.util.logging messages to Log4j), slf4j-api |
+| `springdoc-openapi-starter-webmvc-ui` | 2.10.3 | app (compile) | The generated API description and its page (bonus). 2.x is the line for Boot 3.5. | swagger-core 2.2.56 with its models and annotations, swagger-ui 5.36.0 (the page) and webjars-locator-lite (finds its files), jackson-dataformat-yaml 2.21.4 (the description as YAML), commons-lang3 3.17.0, jakarta.xml.bind-api, jspecify |
 | `spring-boot-starter-test` | 3.5.16 | app (test) | Tests against a running server | JUnit 5.12.2, Spring Test, Awaitility, and libraries we do not use (Mockito, AssertJ, JSONassert, ...) |
 | `spring-context` | 6.2.19 (BOM) | logic-impl (compile) | The container: beans, constructor injection, component scanning, `@Value` | spring-aop, spring-beans, spring-core (with spring-jcl), spring-expression, micrometer-observation |
 | `jakarta.annotation-api` | 2.1.1 (BOM) | logic-impl (compile) | `@PostConstruct` and `@PreDestroy` | nothing |

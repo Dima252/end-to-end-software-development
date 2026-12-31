@@ -38,7 +38,7 @@ The course gives interface-only jars plus a tester. The API jars are installed i
 
 ## EX4 Part I rules
 
-They apply from the stage of `docs/EX4-plan.md` that introduces them. Stages 0 to 4 are done.
+They apply from the stage of `docs/EX4-plan.md` that introduces them. Stages 0 to 5 are done.
 
 - `docs/workshop-server-openapi.yaml` is the fixed REST contract: paths, JSON structures and status codes exactly as written there.
 - API jars 3.0 (stage 1). Tester 4.0 talks HTTP to a running server: `java -jar lib/workshop-tester-4.0.jar http://localhost:8080`. It is run from `lib/`, never declared as a Maven dependency.
@@ -47,6 +47,8 @@ They apply from the stage of `docs/EX4-plan.md` that introduces them. Stages 0 t
 - Controllers do HTTP only: no rules and no `catch`. Errors become `ProblemDetail` in one `@RestControllerAdvice`. Model objects are never written to a response, only DTOs.
 - The server is multi-threaded: the facade's methods are `synchronized`, and a controller calls the system and maps the result inside `synchronized (system)`.
 - One `application.properties`, in `app`. The defaults stay in the `@Value` expressions.
+- springdoc (2.x, the line for Boot 3.5) generates `/v3/api-docs` and `/swagger-ui.html`. No Swagger annotations in the code.
+- `@EnableScheduling` only on `WorkshopServer`, never in `logic-impl`.
 - Only the Actuator endpoints `health`, `info` and `metrics` are exposed.
 
 ## Maven rules (graded)

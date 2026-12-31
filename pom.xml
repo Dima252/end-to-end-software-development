@@ -39,6 +39,8 @@
         <!-- Libraries that the Boot BOM does not manage -->
         <commons-validator.version>1.11.0</commons-validator.version>
         <commons-csv.version>1.14.1</commons-csv.version>
+        <!-- 2.x is the line for Spring Boot 3.5 (3.x is for Boot 4) -->
+        <springdoc.version>2.10.3</springdoc.version>
 
         <!-- Plugin versions -->
         <maven-clean-plugin.version>3.5.0</maven-clean-plugin.version>
@@ -93,6 +95,13 @@
                 <groupId>org.apache.commons</groupId>
                 <artifactId>commons-csv</artifactId>
                 <version>${commons-csv.version}</version>
+            </dependency>
+
+            <!-- API description generated from the controllers, with Swagger UI -->
+            <dependency>
+                <groupId>org.springdoc</groupId>
+                <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+                <version>${springdoc.version}</version>
             </dependency>
 
             <!-- Our own modules -->

@@ -108,7 +108,7 @@ The submission tag `EX4-Spring-boot-Evolution` is placed only when we decide to 
 | 2 | Spring Boot: BOM, starters, Log4j 2 through Boot, Jackson 2, `WorkshopServer`, `workshop-server.jar`, `application.properties`, `dev` profile, Actuator. `Main`, `students.csv`, the assembly plugin and tester 3.0 removed. `dependency:tree` shows one logging implementation and one Jackson. | none (own test for Actuator) | done (87 JUnit tests; the jar starts on JDK 25 and 26) |
 | 3 | REST: DTOs, mapper, controllers, validation, error handling, exports; the import answers 501. Tester 4.0 in the build, and by hand against the packaged jar. Reviewed with the skills `302` and `303`. | 4.0: ALL OK (14, 15 skipped) | done (118 JUnit tests; tester 148/148 checks, also twice against the packaged jar) |
 | 4 | `client` module and Postman collection | 4.0: ALL OK | done (client and collection each run twice on the same packaged server; collection 52 requests, 97 checks) |
-| 5 | Bonuses, one commit each: 8.3 CSV import, 8.1 scheduled report, 8.2 springdoc 2.10.3 with two differences in the README | 4.0: ALL OK (only 14 skipped) | 8.3 done (122 JUnit tests; tester 159/159 checks); 8.1 done (123 JUnit tests) |
+| 5 | Bonuses, one commit each: 8.3 CSV import, 8.1 scheduled report, 8.2 springdoc 2.10.3 with two differences in the README | 4.0: ALL OK (only 14 skipped) | 8.3 done (122 JUnit tests; tester 159/159 checks); 8.1 done (123 JUnit tests); 8.2 done (125 JUnit tests) |
 | 6 | Cleanup: README EX4 section (EX3 shortened to a paragraph), CLAUDE.md, `.gitignore`, stale comments | 4.0: ALL OK | |
 | 7 | **Pre-submission testing** (below) | 4.0: ALL OK | |
 

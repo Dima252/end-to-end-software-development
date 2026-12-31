@@ -74,6 +74,18 @@
             </exclusions>
         </dependency>
 
+        <!-- /v3/api-docs and /swagger-ui.html, generated from the controllers and the DTOs -->
+        <dependency>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+            <exclusions>
+                <exclusion>
+                    <groupId>org.springframework.boot</groupId>
+                    <artifactId>spring-boot-starter-logging</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+
         <!-- The only logging implementation: Log4j 2, which our code uses directly -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
