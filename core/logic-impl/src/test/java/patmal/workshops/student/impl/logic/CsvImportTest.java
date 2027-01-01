@@ -1,6 +1,7 @@
 package patmal.workshops.student.impl.logic;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -164,7 +165,11 @@ class CsvImportTest {
     void unclosedQuote() throws IOException {
         File file = csv("id,name,email\ns1,Alice,alice@students.edu\ns2,\"Bob,bob@students.edu\n");
 
-        assertThrows(IllegalArgumentException.class, () -> system.importStudentDataFromFile(file));
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+                () -> system.importStudentDataFromFile(file));
+        // The server sends this text to the caller, so it must not name a Java class.
+        assertTrue(e.getMessage().startsWith("Malformed CSV: "), e.getMessage());
+        assertFalse(e.getMessage().contains("Exception"), e.getMessage());
         assertEquals(List.of("s1"), ids(system.getStudents()));
     }
 

@@ -106,8 +106,10 @@ class ImportManager {
             }
         } catch (IOException | UncheckedIOException e) {
             // The text is already in memory: the parser fails only on a malformed line,
-            // for example a quote that is never closed.
-            throw new IllegalArgumentException("Malformed CSV: " + e.getMessage(), e);
+            // for example a quote that is never closed. The text of an UncheckedIOException begins
+            // with the class name of its cause, which the caller should not see.
+            String reason = e instanceof UncheckedIOException ? e.getCause().getMessage() : e.getMessage();
+            throw new IllegalArgumentException("Malformed CSV: " + reason, e);
         }
         return imported;
     }
