@@ -26,8 +26,8 @@ import patmal.workshops.student.impl.exception.ConflictException;
 
 /**
  * Own tests: the EX1 tests ported to JUnit, plus the EX3 team rules. They complement the course
- * tester and focus on cases it does not cover. They use only the public WorkshopSystem API, so they do not depend on how the
- * implementation is organised inside.
+ * tester and focus on cases it does not cover. They use only the public WorkshopSystem
+ * API, so they do not depend on how the implementation is organised inside.
  */
 class WorkshopSystemImplTest {
 

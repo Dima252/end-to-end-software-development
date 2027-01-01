@@ -109,7 +109,7 @@ The submission tag `EX4-Spring-boot-Evolution` is placed only when we decide to 
 | 3 | REST: DTOs, mapper, controllers, validation, error handling, exports; the import answers 501. Tester 4.0 in the build, and by hand against the packaged jar. Reviewed with the skills `302` and `303`. | 4.0: ALL OK (14, 15 skipped) | done (118 JUnit tests; tester 148/148 checks, also twice against the packaged jar) |
 | 4 | `client` module and Postman collection | 4.0: ALL OK | done (client and collection each run twice on the same packaged server; collection 52 requests, 97 checks) |
 | 5 | Bonuses, one commit each: 8.3 CSV import, 8.1 scheduled report, 8.2 springdoc 2.10.3 with two differences in the README | 4.0: ALL OK (only 14 skipped) | 8.3 done (122 JUnit tests; tester 159/159 checks); 8.1 done (123 JUnit tests); 8.2 done (125 JUnit tests) |
-| 6 | Cleanup: README EX4 section (EX3 shortened to a paragraph), CLAUDE.md, `.gitignore`, stale comments | 4.0: ALL OK | |
+| 6 | Cleanup: README EX4 section (EX3 shortened to a paragraph), CLAUDE.md, `.gitignore` (nothing left to remove), stale comments | 4.0: ALL OK | done |
 | 7 | **Pre-submission testing** (below) | 4.0: ALL OK | |
 
 Stages 0–4 and 6–7 are required. Stage 5 is optional: 8.3 is nearly done since EX2, so it comes first.

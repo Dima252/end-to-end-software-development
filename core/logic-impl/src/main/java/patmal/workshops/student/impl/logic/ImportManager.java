@@ -27,8 +27,9 @@ import patmal.workshops.student.impl.exception.ConflictException;
  * as it is (no trimming), so the rules of createStudent apply.
  *
  * <p>Lines are processed in file order and the import stops at the first rejected line with an
- * {@link IllegalArgumentException} (a {@link ConflictException} if the id is taken); the students of the lines before it stay registered. This is
- * what the guide requires, and the one place where an operation may change data and then fail.
+ * {@link IllegalArgumentException} (a {@link ConflictException} if the id is taken); the
+ * students of the lines before it stay registered. This is what the guide requires, and the one
+ * place where an operation may change data and then fail.
  */
 @Component
 class ImportManager {

@@ -40,8 +40,9 @@ public class WorkshopImpl implements Workshop {
     }
 
     /**
-     * Updates both sides of the instructor-workshop relation. If the workshop was taught by
-     * another instructor, it is removed from that instructor's list.
+     * Updates both sides of the instructor-workshop relation. {@code null} removes the workshop
+     * from its instructor, as deleting a workshop does. That an instructor is never replaced is a
+     * rule, and is checked by the system before anything is changed.
      */
     public void setInstructor(InstructorImpl newInstructor) {
         if (Objects.equals(instructor, newInstructor)) {

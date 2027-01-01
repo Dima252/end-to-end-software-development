@@ -38,7 +38,7 @@ The course gives interface-only jars plus a tester. The API jars are installed i
 
 ## EX4 Part I rules
 
-They apply from the stage of `docs/EX4-plan.md` that introduces them. Stages 0 to 5 are done.
+They apply from the stage of `docs/EX4-plan.md` that introduces them. Stages 0 to 6 are done.
 
 - `docs/workshop-server-openapi.yaml` is the fixed REST contract: paths, JSON structures and status codes exactly as written there.
 - API jars 3.0 (stage 1). Tester 4.0 talks HTTP to a running server: `java -jar lib/workshop-tester-4.0.jar http://localhost:8080`. It is run from `lib/`, never declared as a Maven dependency.
@@ -112,11 +112,10 @@ Seven third-party skills live in `.claude/skills/` (sources in `.claude/skills/S
 - `maven-dependency-audit`: use `dependency:tree` and `dependency:analyze` freely.
   - Never run `versions:use-latest-releases` / `versions:use-latest-versions` (they rewrite poms) without asking.
   - Skip OWASP `dependency-check` unless asked: it downloads the whole NVD database.
-- `301-frameworks-spring-boot-core`: use it to review the Spring code (stage 4 and the pre-submission review). It targets Spring Boot 4; in EX3 only its Spring core parts apply (stereotypes, constructor injection, scope and lifecycle, narrow scanning, `@Primary`/`@Qualifier`, `jakarta.*`).
+- `301-frameworks-spring-boot-core`: use it to review the Spring code (stage 4 and the pre-submission review). It targets Spring Boot 4; we use 3.5.x.
   - Settings are injected with `@Value`; Boot loads `application.properties` (no `@PropertySource` any more). No `@ConfigurationProperties` / `@Validated`; invalid settings are rejected in a `@PostConstruct` check.
   - Stereotypes as in the guide: `@Component` for the facade and the managers, `@Repository` for the repository. No `@Service`.
-  - EX4: Boot features the guide asks for are fine (`@SpringBootApplication`, profiles, `application-dev.properties`). Still `@Value`, `.properties` and the stereotypes above.
-  - No Boot-only features in EX3: no `@SpringBootApplication`, profiles, `@Conditional*`, `application.yml`, graceful shutdown or virtual-thread settings, `@TestConfiguration`.
+  - Boot features the guide asks for are fine (`@SpringBootApplication`, profiles, `application-dev.properties`). Not wanted: `application.yml`, `@Conditional*`, graceful shutdown or virtual-thread settings.
   - Versions are the guide's (Spring 6.x, Boot 3.5.x), not the skill's Spring 7 / Boot 4.
   - Use it to find issues; changes still go through the stage workflow (decisions approved first), not applied directly.
 - `302-frameworks-spring-boot-rest`: use it to review the controllers, DTOs and error answers (EX4 stage 3 and the pre-submission review). The REST contract `docs/workshop-server-openapi.yaml` wins over all its advice:

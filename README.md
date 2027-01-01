@@ -1,19 +1,10 @@
 # End to End Software Development
 
-## EX4 Part I – Spring Boot Evolution (in progress)
+## EX4 Part I – Spring Boot Evolution
 
-The workshop registration system as a Spring Boot server, in the same Maven multi-module project. This section describes the current state of the repository; EX2 and EX1 follow below. The server answers the REST API of the contract (`docs/workshop-server-openapi.yaml`) and the three Actuator endpoints. A small Java client and a Postman collection show how to use it.
+The workshop registration system as a Spring Boot server, in the same Maven multi-module project. This section describes the current state of the repository; EX3, EX2 and EX1 follow below. The server answers the REST API of the contract (`docs/workshop-server-openapi.yaml`) and the three Actuator endpoints. A small Java client and a Postman collection show how to use it.
 
-### What EX3 added to EX2
-
-- **Repository layer.** All data lives in one repository (`WorkshopRepository`, implemented in memory). The managers keep no data.
-- **Team rules.** A team registers only to a workshop that has an instructor, has 1 to 3 students, and an instructor has at most 5 students over all workshops. The three limits are settings.
-- **Spring.** The container creates the facade, the managers and the repository and wires them through their constructors.
-- **Bridge.** `patmal.workshops.student.impl.WorkshopSystemFactory` hands out a system to code that knows nothing about Spring.
-
-The submitted version is the tag `EX3-Spring-Evolution`. It also holds the command line program `workshop-cli.jar` and tester 3.0, which the server replaced.
-
-### What EX4 has added so far
+### What EX4 added to EX3
 
 - **Spring Boot server.** `WorkshopServer` replaces the command line program, and `workshop-server.jar` replaces the uber jar. Boot's BOM decides the versions of Spring, Jackson, Log4j and JUnit.
 - **REST API.** Every path of the contract under `/api`, with DTOs, Bean Validation, and one class that turns every exception into a `problem+json` answer. See "The REST layer" below.
@@ -271,6 +262,10 @@ Build plugins (versions in the root `pluginManagement`): spring-boot-maven-plugi
 - E-mails are checked with Commons Validator. An invalid or `null` e-mail throws `IllegalArgumentException`.
 - JSON exports (Jackson): arrays in creation order, a missing relation is written as `null`, the nested objects never point back to an ancestor, files are UTF-8 and overwritten, and a missing folder throws `UncheckedIOException`.
 - CSV import (Commons CSV): UTF-8 (a BOM is skipped), the header must be exactly `id,name,email`, and values are not trimmed. The import stops at the first rejected line with `IllegalArgumentException` ("Line N: ..."), keeping the students added before it. A file that is not UTF-8 is wrong input too (`IllegalArgumentException`); a file that cannot be read throws `UncheckedIOException`.
+
+## EX3 – Spring Evolution
+
+EX3 moved the EX2 system into the Spring container, in the same Maven project. All data went into one repository (`WorkshopRepository`, in memory), and the container creates the facade, the managers and the repository and wires them through their constructors. It added the team rules (a workshop needs an instructor before a team can register, 1 to 3 students in a team, at most 5 students for an instructor), with the three limits as settings, and the bridge `WorkshopSystemFactory`, which hands out a system to code that knows nothing about Spring. The submitted version is the tag `EX3-Spring-Evolution`. It also holds the command line program `workshop-cli.jar` and tester 3.0, which the server of EX4 replaced.
 
 ## EX2 – Maven Evolution
 
