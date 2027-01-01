@@ -14,8 +14,4 @@ public class RuleViolationException extends IllegalArgumentException {
     public RuleViolationException(String message) {
         super(message);
     }
-
-    public RuleViolationException(String message, Throwable cause) {
-        super(message, cause);
-    }
 }
