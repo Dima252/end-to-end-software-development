@@ -38,7 +38,7 @@ The course gives interface-only jars plus a tester. The API jars are installed i
 
 ## EX4 Part I rules
 
-They apply from the stage of `docs/EX4-plan.md` that introduces them. Stages 0 to 6 are done.
+They apply from the stage of `docs/EX4-plan.md` that introduces them. Stages 0 to 7 are done.
 
 - `docs/workshop-server-openapi.yaml` is the fixed REST contract: paths, JSON structures and status codes exactly as written there.
 - API jars 3.0 (stage 1). Tester 4.0 talks HTTP to a running server: `java -jar lib/workshop-tester-4.0.jar http://localhost:8080`. It is run from `lib/`, never declared as a Maven dependency.

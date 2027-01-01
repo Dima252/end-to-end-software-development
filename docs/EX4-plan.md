@@ -110,7 +110,7 @@ The submission tag `EX4-Spring-boot-Evolution` is placed only when we decide to 
 | 4 | `client` module and Postman collection | 4.0: ALL OK | done (client and collection each run twice on the same packaged server; collection 52 requests, 97 checks) |
 | 5 | Bonuses, one commit each: 8.3 CSV import, 8.1 scheduled report, 8.2 springdoc 2.10.3 with two differences in the README | 4.0: ALL OK (only 14 skipped) | 8.3 done (122 JUnit tests; tester 159/159 checks); 8.1 done (123 JUnit tests); 8.2 done (125 JUnit tests) |
 | 6 | Cleanup: README EX4 section (EX3 shortened to a paragraph), CLAUDE.md, `.gitignore` (nothing left to remove), stale comments | 4.0: ALL OK | done |
-| 7 | **Pre-submission testing** (below) | 4.0: ALL OK | |
+| 7 | **Pre-submission testing** (below) | 4.0: ALL OK | done (one bug found and fixed, then everything run again) |
 
 Stages 0–4 and 6–7 are required. Stage 5 is optional: 8.3 is nearly done since EX2, so it comes first.
 
@@ -135,6 +135,15 @@ On the final state of `main`. Every problem found is fixed in its own commit and
 9. **Build rules.** No version in a child pom, one logging implementation, one Jackson, no test libraries in the jar.
 10. **Code review.** `java-code-review`, `301-frameworks-spring-boot-core`, `302-frameworks-spring-boot-rest`, `303-frameworks-spring-boot-validation` and `architecture-review`, with the overrides in CLAUDE.md.
 11. **Guide checklist.** Section by section, with the evidence for every requirement.
+
+### Results (2027-01-01, commit `152553c`)
+
+- **Found and fixed:** the 400 for a CSV file with an unclosed quote named a Java class (`org.apache.commons.csv.CSVException`) in its `detail`. The numbers below are from the run after the fix.
+- **Builds:** fresh clones, `mvnw.cmd` on JDK 25 with an empty Maven repository and `mvnw` on JDK 26: 125 JUnit tests each.
+- **Tester 4.0** twice on one packaged server: 159/159 checks, only flow 14 skipped.
+- **Contract:** a script compared the answers with the schemas and status codes of the OpenAPI file, 1272 checks. Not reachable in our server: 400 for `page`, `size` and `sort` (ignored in Part I), 501 (the import exists) and 503 of health (Part II).
+- **Client and Postman collection** twice each: no failures (52 requests, 97 checks in the collection).
+- **Known and left as it is:** without an `Accept` header Actuator answers with its own JSON type (`application/vnd.spring-boot.actuator.v3+json`), and with `Accept: application/json` with that one. This is Spring Boot's default and the tester accepts it.
 
 ## Submission
 
